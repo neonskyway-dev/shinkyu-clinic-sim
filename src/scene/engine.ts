@@ -80,6 +80,10 @@ export class SceneEngine {
   private aspect = VIEW.imgW / VIEW.imgH;
   private view = { x: 0, y: 0 };
   onReach: (appointmentId: string) => void = () => {};
+  /** 患者が待合に着いたとき（チャイムを鳴らすなど） */
+  onArrive: () => void = () => {};
+  /** 目印の矢印を出す患者（チュートリアル用） */
+  highlight: string | null = null;
 
   constructor(private assets: SceneAssets) {
     this.doctor = {
@@ -236,6 +240,7 @@ export class SceneEngine {
       if (hadPath && !npc.path.length) {
         const s = worldToScreen(npc.pos.x, npc.pos.y, 1.45);
         this.fx.push({ kind: 'emote', x: s.x + 22, y: s.y, age: 0, life: 1.1, text: '♪' });
+        this.onArrive();
       }
       if (!npc.path.length) {
         // 着いたら、院長のほうを向く（話しかけやすいように）
@@ -318,7 +323,28 @@ export class SceneEngine {
     for (const a of actors) this.drawActor(ctx, a);
     this.drawFx(ctx);
     for (const a of actors) if (a.marker) this.drawMarker(ctx, a);
+    this.drawHighlight(ctx);
     this.drawLight(ctx);
+  }
+
+  /** チュートリアルの矢印（はずむ▼） */
+  private drawHighlight(ctx: CanvasRenderingContext2D): void {
+    const npc = this.highlight ? this.npcs.get(this.highlight) : undefined;
+    if (!npc || npc.appear < 1) return;
+    const s = worldToScreen(npc.pos.x, npc.pos.y, 1.55);
+    const y = s.y - 62 + Math.abs(Math.sin(this.time * 5)) * -10;
+    ctx.save();
+    ctx.fillStyle = '#e9b44c';
+    ctx.strokeStyle = '#fffaf0';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(s.x - 14, y);
+    ctx.lineTo(s.x + 14, y);
+    ctx.lineTo(s.x, y + 18);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawFx(ctx: CanvasRenderingContext2D): void {

@@ -13,6 +13,10 @@ import { DayEndDialog } from '../components/DayEndDialog';
 import { GOAL_DAYS } from '../game/business';
 import { SceneDialogue } from './SceneDialogue';
 import { CheckupDialogue } from './CheckupDialogue';
+import { currentHint, loadSeenHints, saveSeenHints, type HintId } from './guide';
+import { Face } from './Face';
+import { sfx } from '../audio/sfx';
+import { MuteButton } from '../audio/MuteButton';
 import { VIEW } from './world';
 
 const BASE = import.meta.env.BASE_URL;
@@ -39,6 +43,14 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const [near, setNear] = useState<ScenePatient | null>(null);
   const [dialogueFor, setDialogueFor] = useState<string | null>(null);
   const [dayEnd, setDayEnd] = useState(false);
+  const [seenHints, setSeenHints] = useState<Set<HintId>>(() => loadSeenHints());
+  const hint = currentHint(state, seenHints);
+  const dismissHint = () => {
+    if (!hint) return;
+    const next = new Set(seenHints).add(hint.id);
+    saveSeenHints(next);
+    setSeenHints(next);
+  };
   const [checkupFor, setCheckupFor] = useState<string | null>(null);
   const dialogueOpen = dialogueFor !== null || checkupFor !== null;
 
@@ -72,6 +84,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
       if (ap.status === 'interviewed') return navigate({ name: 'analysis', appointmentId });
       if (ap.status === 'analyzed') return navigate({ name: 'treatment', appointmentId });
       engineRef.current?.emote('!', appointmentId);
+      sfx.select();
       if (ap.visit === 'return') return setCheckupFor(appointmentId);
       if (ap.status === 'waiting') dispatch({ type: 'startInterview', appointmentId });
       setDialogueFor(appointmentId);
@@ -91,6 +104,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         if (stopped) return;
         engine = new SceneEngine(assets);
         engine.onReach = (id) => interactRef.current(id);
+        engine.onArrive = () => sfx.chime();
         engine.setPatients(scenePatientsRef.current);
         engineRef.current = engine;
         if (import.meta.env.DEV) (window as unknown as { __scene?: SceneEngine }).__scene = engine;
@@ -129,6 +143,10 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   useEffect(() => {
     engineRef.current?.setPatients(scenePatients);
   }, [scenePatients]);
+
+  useEffect(() => {
+    if (engineRef.current) engineRef.current.highlight = hint?.target ?? null;
+  });
 
   // キーボード（矢印・WASD で歩く、スペース/Enter で話しかける）
   useEffect(() => {
@@ -215,6 +233,17 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             <span className="chip"><small>残り</small>{GOAL_DAYS - state.day + 1}日</span>
             <span className="chip chip--stars"><small>口コミ</small>{state.clinic.review.count > 0 ? `★${state.clinic.review.average.toFixed(1)}` : '―'}</span>
           </div>
+          <MuteButton className="scene__mute" />
+          {hint && !dialogueOpen && ready && !dayCard && (
+            <div className="guide" role="note">
+              <Face id="director" mood="smile" className="guide__face" />
+              <p>
+                <span className="guide__long">{hint.text}</span>
+                <span className="guide__short">{hint.short}</span>
+              </p>
+              <button type="button" className="btn btn--small" onClick={dismissHint}>わかった</button>
+            </div>
+          )}
           {!ready && !error && <div className="scene__loading">院内を準備しています…</div>}
           {error && <div className="scene__loading" role="alert">{error}</div>}
           {!dialogueOpen && near && (

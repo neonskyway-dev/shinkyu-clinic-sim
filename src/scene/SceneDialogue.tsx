@@ -3,6 +3,7 @@ import { getPatient } from '../data/patients';
 import { buildTranscript, canCompleteInterview, getAvailableQuestions, hasRequiredFacts, interviewBudget, questionsLeft } from '../game/interview';
 import { CutIn } from '../components/anim';
 import { Face } from './Face';
+import { sfx } from '../audio/sfx';
 import { moodOf, type Mood } from './expression';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from '../screens/types';
@@ -51,6 +52,8 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
 
   useEffect(() => {
     if (!line || shown >= length) return;
+    if (shown % 2 === 0 && line.kind !== 'note') sfx.blip(line.kind === 'doctor' ? 'doctor' : 'patient');
+    if (shown === 0 && line.kind === 'note') sfx.write();
     const t = window.setTimeout(() => setShown((n) => n + 1), CHAR_MS);
     return () => window.clearTimeout(t);
   }, [line, shown, length]);
@@ -105,6 +108,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
       ...q.answer.map((l) => ({ kind: 'patient' as const, text: l.text, manner: l.manner })),
     ];
     if (newFacts.length) lines.push({ kind: 'note', text: `問診票に記入：${newFacts.map((f) => f.text).join(' ／ ')}` });
+    sfx.select();
     dispatch({ type: 'askQuestion', appointmentId, questionId });
     setQueue(lines);
     setIndex(0);

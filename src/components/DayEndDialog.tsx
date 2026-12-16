@@ -2,6 +2,7 @@ import { GOAL_DAYS, todaysExpenses, todaysLedger } from '../game/business';
 import { formatMoney } from '../game/format';
 import { useGame } from '../state/GameContext';
 import { useCountUp } from './anim';
+import { sfx } from '../audio/sfx';
 
 /** 1日の終わりの決算。経費を払って翌日へ進む。 */
 export function DayEndDialog({ onClose, onDone }: { onClose: () => void; onDone?: () => void }) {
@@ -33,6 +34,7 @@ export function DayEndDialog({ onClose, onDone }: { onClose: () => void; onDone?
             type="button"
             className="btn btn--primary"
             onClick={() => {
+              sfx.pay();
               dispatch({ type: 'endDay' });
               onDone?.();
               onClose();

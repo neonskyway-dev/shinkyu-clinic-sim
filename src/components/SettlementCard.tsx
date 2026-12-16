@@ -5,6 +5,8 @@ import type { TreatmentRecord, VisitType } from '../types/game';
 import type { Patient } from '../types/patient';
 import { ReviewStars } from './ReviewStars';
 import { Confetti, useCountUp } from './anim';
+import { useEffect } from 'react';
+import { sfx } from '../audio/sfx';
 
 /** 施術の確定で得られた診療報酬・口コミ・ランクの変化。 */
 export function SettlementCard({
@@ -17,6 +19,10 @@ export function SettlementCard({
   visit?: VisitType;
 }) {
   const amount = useCountUp(record.revenue);
+  useEffect(() => {
+    sfx.coin();
+    if (record.rankAfter > record.rankBefore) window.setTimeout(() => sfx.fanfare(), 500);
+  }, [record]);
   const rankedUp = record.rankAfter > record.rankBefore;
   const rank = getRank(record.rankAfter);
   return (

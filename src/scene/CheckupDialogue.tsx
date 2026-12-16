@@ -7,6 +7,7 @@ import { getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import type { Utterance } from '../types/patient';
 import { Face } from './Face';
+import { sfx } from '../audio/sfx';
 import { moodOf, type Mood } from './expression';
 
 interface Line {
@@ -55,6 +56,8 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
 
   useEffect(() => {
     if (!line || shown >= length) return;
+    if (shown % 2 === 0 && line.kind !== 'note') sfx.blip(line.kind === 'doctor' ? 'doctor' : 'patient');
+    if (shown === 0 && line.kind === 'note') sfx.write();
     const t = window.setTimeout(() => setShown((n) => n + 1), CHAR_MS);
     return () => window.clearTimeout(t);
   }, [line, shown, length]);
@@ -93,6 +96,9 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
   const choose = (policyId: PolicyId) => {
     const policy = POLICIES.find((p) => p.id === policyId)!;
     const result = evaluateCheckup(trend, policyId);
+    sfx.select();
+    if (result.revenue > 0) window.setTimeout(() => sfx.coin(), 250);
+    if (result.fit === 'best') window.setTimeout(() => sfx.fanfare(), 600);
     dispatch({ type: 'completeCheckup', appointmentId, policyId });
     const lines: Line[] = [{ kind: 'doctor', text: policy.line }, ...toLines(result.reaction)];
     const money = result.revenue > 0 ? `診療報酬 +${formatMoney(result.revenue)}（再診：施術料）` : '施術を見合わせたため、診療報酬はありません';
