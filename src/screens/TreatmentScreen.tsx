@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
-import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
+import { SceneBanner } from '../scene/SceneBanner';
+import { moodForTier, moodOf } from '../scene/expression';
 import { InterviewChart } from '../components/InterviewChart';
 import { SettlementCard } from '../components/SettlementCard';
 import { OptionPicker } from '../components/OptionPicker';
@@ -61,9 +62,14 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
     <>
       <AppHeader clinicName={state.clinic.name} day={state.day} onBack={goHome} />
       <main className="page analysis">
-        <div className="banner banner--room">
-          <ClinicBackdrop scene="room" />
-        </div>
+        <SceneBanner
+          area="bed"
+          speaker="patient"
+          patientId={patient.id}
+          patientName={patient.name}
+          line={result ? result.reaction.map((l) => l.text).join('') : '……よろしくお願いします。'}
+          mood={result ? moodForTier(result.tier) : moodOf(patient.greeting[0]?.manner)}
+        />
         <div>
           <p className="home__eyebrow">施術シミュレーション</p>
           <h1 className="interview__title">{patient.name} 様</h1>

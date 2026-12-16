@@ -1,6 +1,7 @@
 import { AppHeader } from '../components/AppHeader';
 import { InterviewChart } from '../components/InterviewChart';
-import { PatientAvatar } from '../components/PatientAvatar';
+import { SceneBanner } from '../scene/SceneBanner';
+import { moodOf } from '../scene/expression';
 import { getPatient } from '../data/patients';
 import { buildChart, getProgress } from '../game/interview';
 import { useGame } from '../state/GameContext';
@@ -27,23 +28,20 @@ export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmen
     <>
       <AppHeader clinicName={state.clinic.name} day={state.day} />
       <main className="page summary">
+        <SceneBanner
+          area="desk"
+          speaker="patient"
+          patientId={patient.id}
+          patientName={patient.name}
+          line={patient.farewell.map((l) => l.text).join('')}
+          mood={moodOf(patient.farewell[0]?.manner)}
+        />
         <section className="summary__head">
           <p className="home__eyebrow">問診完了</p>
           <h1 className="interview__title">{patient.name} 様の問診票</h1>
           <p className="muted">
             聴取できた情報 {progress.revealed} / {progress.total} 項目・質問 {record.askedQuestionIds.length} 回
           </p>
-        </section>
-
-        <section className="panel summary__farewell">
-          <PatientAvatar patient={patient} />
-          <div>
-            {patient.farewell.map((line, i) => (
-              <p key={i}>
-                {line.manner && <span className="manner">（{line.manner}）</span>}「{line.text}」
-              </p>
-            ))}
-          </div>
         </section>
 
         <InterviewChart entries={buildChart(patient, record.askedQuestionIds)} />

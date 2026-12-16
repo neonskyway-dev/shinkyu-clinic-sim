@@ -1513,3 +1513,26 @@ button {
 .ending__stats > div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding: 4px 0; }
 .ending__stats dd { margin: 0; font-weight: 700; text-align: right; }
 .ending__stats small { display: block; font-weight: 400; color: var(--muted); }
+
+/* ---------- 画面上部の場面（院内の背景＋顔＋ひとこと） ---------- */
+.scene-banner {
+  position: relative; height: clamp(170px, 26vw, 230px); border-radius: 14px; overflow: hidden;
+  background-size: 190% auto; background-repeat: no-repeat; background-color: #efe5d0;
+  border: 3px solid var(--wood-dark); box-shadow: 0 4px 16px rgba(60, 45, 30, 0.12); margin-bottom: 18px;
+}
+.scene-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(40, 28, 18, 0.28), transparent 55%); pointer-events: none; }
+.scene-banner__face { position: absolute; bottom: 30px; width: clamp(110px, 18vw, 170px); aspect-ratio: 1; z-index: 1; }
+.scene-banner__face--patient { left: 3%; }
+.scene-banner__face--doctor { right: 3%; }
+.scene-banner__window {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; padding: 10px 16px 10px;
+  background: rgba(255, 252, 244, 0.96); border: 2.5px solid var(--wood); border-radius: 12px;
+}
+.scene-banner__window p { margin: 0; font-size: clamp(0.92rem, 2vw, 1.05rem); min-height: 1.6em; }
+.scene-banner__name { position: absolute; top: -14px; left: 16px; padding: 1px 14px; border-radius: 999px; background: var(--wood); color: #fffaf0; font-size: 0.8rem; font-weight: 700; }
+.face--sm { width: 64px; aspect-ratio: 1; flex: none; }
+@media (max-width: 640px) {
+  .scene-banner { height: 220px; }
+  .scene-banner__face { width: 92px; bottom: auto; top: 10px; }
+  .scene-banner__window { padding: 8px 12px; }
+}

@@ -1,5 +1,5 @@
 import { AppHeader } from '../components/AppHeader';
-import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
+import { SceneBanner } from '../scene/SceneBanner';
 import { DaySummary } from '../components/DaySummary';
 import { ReviewsPanel } from '../components/ReviewsPanel';
 import { AppointmentList } from '../components/AppointmentList';
@@ -71,9 +71,11 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
     <>
       <AppHeader clinicName={clinic.name} day={state.day} onBack={() => navigate({ name: 'clinic' })} backLabel="院内へ" />
       <main className="page home">
-        <div className="banner banner--home">
-          <ClinicBackdrop scene="reception" />
-        </div>
+        <SceneBanner
+          area="reception"
+          speaker="doctor"
+          line={remaining > 0 ? `今日の予約は残り${remaining}名。受付の準備はできている。` : '今日もおつかれさま。帳簿をつけて、明日にそなえよう。'}
+        />
         <section className="home__hero">
           <p className="home__eyebrow">本日の診療</p>
           <h1 className="home__title">{clinic.name}</h1>

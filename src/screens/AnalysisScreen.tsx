@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AnalysisResultCard } from '../components/AnalysisResultCard';
 import { AppHeader } from '../components/AppHeader';
-import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
+import { SceneBanner } from '../scene/SceneBanner';
 import { FindingPicker } from '../components/FindingPicker';
 import { HypothesisPicker } from '../components/HypothesisPicker';
 import { InterviewChart } from '../components/InterviewChart';
@@ -52,9 +52,13 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
     <>
       <AppHeader clinicName={state.clinic.name} day={state.day} onBack={goHome} />
       <main className="page analysis">
-        <div className="banner banner--room">
-          <ClinicBackdrop scene="room" />
-        </div>
+        <SceneBanner
+          area="desk"
+          speaker="doctor"
+          patientId={patient.id}
+          patientName={patient.name}
+          line={saved ? '見立てがまとまった。次は施術の方針を考えよう。' : `${patient.name}さんの問診票を見ながら、大事な所見をしぼりこもう。`}
+        />
         <div>
           <p className="home__eyebrow">症例の分析</p>
           <h1 className="interview__title">{patient.name} 様</h1>
