@@ -1134,3 +1134,94 @@ button {
 .result__feedback {
   margin-bottom: 16px;
 }
+
+/* ===== 施術の結果 ===== */
+.result--tier-high .result__rating { color: var(--sage); }
+.result--tier-mid .result__rating { color: var(--wood-dark); }
+.result--tier-low .result__rating { color: #9a5b45; }
+
+.satisfaction {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 18px;
+}
+
+.satisfaction__label {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+
+.satisfaction__bar {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.satisfaction__bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--wood-light), var(--sage));
+}
+
+.satisfaction__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.reaction {
+  padding: 14px 16px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breakdown li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.breakdown li:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.breakdown__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+
+.breakdown__pts {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sage);
+}
+
+.breakdown__pts.is-minus {
+  color: #9a5b45;
+}
+
+.breakdown__label {
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.breakdown__follow {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line-strong);
+  font-size: 0.9rem;
+}

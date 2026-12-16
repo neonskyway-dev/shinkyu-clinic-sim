@@ -3,7 +3,7 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface ClinicState {
   name: string;
@@ -16,7 +16,7 @@ export interface ClinicState {
   review: { average: number; count: number };
 }
 
-export type AppointmentStatus = 'waiting' | 'inInterview' | 'interviewed' | 'analyzed';
+export type AppointmentStatus = 'waiting' | 'inInterview' | 'interviewed' | 'analyzed' | 'treated';
 
 export interface Appointment {
   id: string;
@@ -40,6 +40,14 @@ export interface AnalysisRecord {
   hypothesisId: string;
 }
 
+/** 施術シミュレーションの結果（患者ごと）。満足度は患者データと分析結果から算出する。 */
+export interface TreatmentRecord {
+  patientId: string;
+  planId: string;
+  communicationId: string;
+  adviceIds: string[];
+}
+
 export interface GameState {
   version: typeof SAVE_VERSION;
   /** 初回の院名入力が済んでいるか */
@@ -51,4 +59,6 @@ export interface GameState {
   interviews: Record<string, InterviewRecord>;
   /** key は appointment.id */
   analyses: Record<string, AnalysisRecord>;
+  /** key は appointment.id */
+  treatments: Record<string, TreatmentRecord>;
 }

@@ -1,6 +1,7 @@
 import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { getPatient } from '../data/patients';
 import { canSubmitAnalysis } from '../game/analysis';
+import { canSubmitTreatment } from '../game/treatment';
 import { canAsk, canCompleteInterview } from '../game/interview';
 import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, INITIAL_MONEY } from '../game/rules';
 import { SAVE_VERSION, type GameState } from '../types/game';
@@ -11,6 +12,7 @@ export type GameAction =
   | { type: 'askQuestion'; appointmentId: string; questionId: string }
   | { type: 'completeInterview'; appointmentId: string }
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
+  | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[] }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
 
@@ -29,6 +31,7 @@ export function createInitialState(): GameState {
     appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, status: 'waiting' })),
     interviews: {},
     analyses: {},
+    treatments: {},
   };
 }
 
@@ -111,6 +114,24 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             findingIds: [...action.findingIds],
             hypothesisId: action.hypothesisId,
           },
+        },
+      };
+    }
+
+    case 'completeTreatment': {
+      const record = state.interviews[action.appointmentId];
+      const patient = record && getPatient(record.patientId);
+      if (!patient || !state.analyses[action.appointmentId] || state.treatments[action.appointmentId]) return state;
+      const input = { planId: action.planId, communicationId: action.communicationId, adviceIds: action.adviceIds };
+      if (!canSubmitTreatment(patient, input)) return state;
+      return {
+        ...state,
+        appointments: state.appointments.map((a) =>
+          a.id === action.appointmentId ? { ...a, status: 'treated' } : a,
+        ),
+        treatments: {
+          ...state.treatments,
+          [action.appointmentId]: { patientId: patient.id, ...input, adviceIds: [...input.adviceIds] },
         },
       };
     }

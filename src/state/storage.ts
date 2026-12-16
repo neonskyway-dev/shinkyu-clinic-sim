@@ -25,7 +25,9 @@ function isGameState(value: unknown): value is GameState {
     !!v.interviews &&
     typeof v.interviews === 'object' &&
     !!v.analyses &&
-    typeof v.analyses === 'object'
+    typeof v.analyses === 'object' &&
+    !!v.treatments &&
+    typeof v.treatments === 'object'
   );
 }
 
@@ -35,8 +37,12 @@ export function parseSave(raw: string | null): GameState | null {
   try {
     let data: unknown = JSON.parse(raw);
     // 旧バージョンからの移行（SAVE_VERSION を上げるたびにここへ追加する）
-    if (data && typeof data === 'object' && (data as { version?: unknown }).version === 1) {
-      data = { ...(data as object), version: SAVE_VERSION, analyses: {} }; // v1→v2：症例の分析を追加
+    const versionOf = (d: unknown) => (d as { version?: unknown } | null)?.version;
+    if (data && typeof data === 'object' && versionOf(data) === 1) {
+      data = { ...(data as object), version: 2, analyses: {} }; // v1→v2：症例の分析を追加
+    }
+    if (data && typeof data === 'object' && versionOf(data) === 2) {
+      data = { ...(data as object), version: SAVE_VERSION, treatments: {} }; // v2→v3：施術を追加
     }
     return isGameState(data) ? data : null;
   } catch {

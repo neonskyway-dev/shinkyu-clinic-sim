@@ -69,13 +69,40 @@ describe('症例の分析', () => {
   });
 });
 
+describe('施術', () => {
+  const analyzed = () =>
+    gameReducer(gameReducer(playThrough(), { type: 'completeInterview', appointmentId: appt }), {
+      type: 'completeAnalysis', appointmentId: appt, findingIds: ['f_onset', 'f_pattern'], hypothesisId: 'h_posture',
+    });
+  const treat = (s: ReturnType<typeof analyzed>, over: Partial<{ planId: string; communicationId: string; adviceIds: string[] }> = {}) =>
+    gameReducer(s, { type: 'completeTreatment', appointmentId: appt, planId: 'p_balance', communicationId: 'c_polite', adviceIds: ['a_break', 'a_lunch'], ...over });
+
+  it('分析が終わっていないと施術できない', () => {
+    expect(treat(playThrough() as ReturnType<typeof analyzed>).treatments[appt]).toBeUndefined();
+  });
+
+  it('施術を確定すると保存され、状態が treated になる', () => {
+    const s = treat(analyzed());
+    expect(s.treatments[appt].planId).toBe('p_balance');
+    expect(s.appointments[0].status).toBe('treated');
+  });
+
+  it('やり直しや不正な選択は受け付けない', () => {
+    const s = treat(analyzed());
+    expect(treat(s, { planId: 'p_strong' }).treatments[appt].planId).toBe('p_balance');
+    expect(treat(analyzed(), { adviceIds: ['a_break', 'a_lunch', 'a_sleep'] }).treatments[appt]).toBeUndefined();
+    expect(treat(analyzed(), { planId: 'nope' }).treatments[appt]).toBeUndefined();
+  });
+});
+
 describe('保存データ', () => {
   it('v1 の保存データは分析欄を足して引き継ぐ', () => {
-    const { analyses: _omit, ...rest } = playThrough();
-    void _omit;
+    const { analyses: _a, treatments: _t, ...rest } = playThrough();
+    void _a; void _t;
     const migrated = parseSave(JSON.stringify({ ...rest, version: 1 }));
-    expect(migrated?.version).toBe(2);
+    expect(migrated?.version).toBe(3);
     expect(migrated?.analyses).toEqual({});
+    expect(migrated?.treatments).toEqual({});
     expect(migrated?.clinic.name).toBe('ひなた鍼灸院');
   });
 

@@ -17,20 +17,31 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
 
   // 対応が途中の患者を優先し、なければ次の来院予定の患者
   const next =
+    appointments.find((a) => a.status === 'analyzed') ??
     appointments.find((a) => a.status === 'interviewed') ??
     appointments.find((a) => a.status === 'inInterview') ??
     appointments.find((a) => a.status === 'waiting');
   const nextPatient = next && getPatient(next.patientId);
-  // Phase 2 で施術・会計を実装したら、「終了」の条件をそちらに移す
-  const remaining = appointments.filter((a) => a.status !== 'analyzed').length;
+  // 会計・口コミを実装したら、「終了」の条件をそちらに移す
+  const remaining = appointments.filter((a) => a.status !== 'treated').length;
 
-  const ctaLabel =
-    next?.status === 'interviewed' ? '症例を分析する' : next?.status === 'inInterview' ? '診察を再開する' : '患者を診察する';
+  const CTA_LABEL = {
+    waiting: '患者を診察する',
+    inInterview: '診察を再開する',
+    interviewed: '症例を分析する',
+    analyzed: '施術を行う',
+    treated: '',
+  } as const;
+  const ctaLabel = next ? CTA_LABEL[next.status] : '患者を診察する';
 
   const startConsultation = () => {
     if (!next) return;
     if (next.status === 'interviewed') {
       navigate({ name: 'analysis', appointmentId: next.id });
+      return;
+    }
+    if (next.status === 'analyzed') {
+      navigate({ name: 'treatment', appointmentId: next.id });
       return;
     }
     dispatch({ type: 'startInterview', appointmentId: next.id });

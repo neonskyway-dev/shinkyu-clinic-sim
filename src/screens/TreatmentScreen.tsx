@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { AppHeader } from '../components/AppHeader';
+import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
+import { InterviewChart } from '../components/InterviewChart';
+import { OptionPicker } from '../components/OptionPicker';
+import { TreatmentResultCard } from '../components/TreatmentResultCard';
+import { getPatient } from '../data/patients';
+import { evaluateAnalysis } from '../game/analysis';
+import { buildChart } from '../game/interview';
+import { stableShuffle } from '../game/shuffle';
+import { canSubmitTreatment, evaluateTreatment } from '../game/treatment';
+import { useGame } from '../state/GameContext';
+import type { Navigate } from './types';
+
+export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: string; navigate: Navigate }) {
+  const { state, dispatch } = useGame();
+  const record = state.interviews[appointmentId];
+  const patient = record ? getPatient(record.patientId) : undefined;
+  const analysis = state.analyses[appointmentId];
+  const saved = state.treatments[appointmentId];
+
+  const [planId, setPlanId] = useState<string[]>([]);
+  const [commId, setCommId] = useState<string[]>([]);
+  const [adviceIds, setAdviceIds] = useState<string[]>([]);
+  const goHome = () => navigate({ name: 'home' });
+
+  if (!record || !patient || !analysis) {
+    return (
+      <main className="page">
+        <p>先に症例の分析を終えてください。</p>
+        <button type="button" className="btn" onClick={goHome}>ホームへ戻る</button>
+      </main>
+    );
+  }
+
+  const asked = record.askedQuestionIds;
+  const rating = evaluateAnalysis(patient, asked, analysis.findingIds, analysis.hypothesisId)!.rating;
+  const t = patient.treatment;
+  const order = (list: typeof t.plans, group: string) => stableShuffle(list, `${appointmentId}:${group}`);
+
+  const shown = saved
+    ? { plan: [saved.planId], comm: [saved.communicationId], advice: saved.adviceIds }
+    : { plan: planId, comm: commId, advice: adviceIds };
+  const input = { planId: planId[0] ?? '', communicationId: commId[0] ?? '', adviceIds };
+  const ready = canSubmitTreatment(patient, input);
+  const result = saved
+    ? evaluateTreatment(patient, rating, {
+        planId: saved.planId,
+        communicationId: saved.communicationId,
+        adviceIds: saved.adviceIds,
+      })
+    : null;
+
+  const submit = () => {
+    if (ready) dispatch({ type: 'completeTreatment', appointmentId, ...input });
+  };
+
+  return (
+    <>
+      <AppHeader clinicName={state.clinic.name} day={state.day} onBack={goHome} />
+      <main className="page analysis">
+        <div className="banner banner--room">
+          <ClinicBackdrop scene="room" />
+        </div>
+        <div>
+          <p className="home__eyebrow">施術シミュレーション</p>
+          <h1 className="interview__title">{patient.name} 様</h1>
+          <p className="muted">
+            施術の方針、患者さんへの声かけ、生活アドバイスを選びます。選択式のゲームであり、具体的な手技や施術方法は扱いません。実際の施術は、必ず有資格者のもとで学んでください。
+          </p>
+        </div>
+
+        <div className="interview__layout">
+          <div className="interview__main">
+            <section className="panel">
+              <h2 className="panel__title">ステップ1　施術の方針</h2>
+              <OptionPicker name="plan" legend="今回の方針を選ぶ" options={order(t.plans, 'plan')} selected={shown.plan} max={1} onChange={setPlanId} disabled={!!saved} />
+            </section>
+            <section className="panel">
+              <h2 className="panel__title">ステップ2　患者さんへの声かけ</h2>
+              <OptionPicker name="comm" legend="進め方・説明の仕方を選ぶ" options={order(t.communications, 'comm')} selected={shown.comm} max={1} onChange={setCommId} disabled={!!saved} />
+            </section>
+            <section className="panel">
+              <h2 className="panel__title">ステップ3　生活アドバイス</h2>
+              <OptionPicker name="advice" legend="伝える助言を選ぶ" options={order(t.advices, 'advice')} selected={shown.advice} max={t.maxAdvice} onChange={setAdviceIds} disabled={!!saved} />
+            </section>
+
+            {result ? (
+              <>
+                <TreatmentResultCard patient={patient} result={result} />
+                <section className="panel summary__next">
+                  <h2 className="panel__title">次の工程</h2>
+                  <p className="muted">施術料金や口コミへの反映は、経営の機能として次に追加します。</p>
+                </section>
+                <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
+                  ホームへ戻る
+                </button>
+              </>
+            ) : (
+              <div className="analysis__submit">
+                <button type="button" className="btn btn--primary btn--large btn--block" disabled={!ready} onClick={submit}>
+                  施術を行う
+                </button>
+                <p className="muted">
+                  {ready ? '確定すると、やり直しはできません。' : `方針・声かけを1つずつと、助言を1〜${t.maxAdvice}つ選んでください。`}
+                </p>
+              </div>
+            )}
+          </div>
+          <aside className="interview__side">
+            <InterviewChart entries={buildChart(patient, asked)} />
+          </aside>
+        </div>
+      </main>
+    </>
+  );
+}

@@ -4,6 +4,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { InterviewScreen } from './screens/InterviewScreen';
 import { InterviewSummaryScreen } from './screens/InterviewSummaryScreen';
 import { SetupScreen } from './screens/SetupScreen';
+import { TreatmentScreen } from './screens/TreatmentScreen';
 import type { Screen } from './screens/types';
 import { useGame } from './state/GameContext';
 
@@ -30,6 +31,8 @@ export function App() {
       return <InterviewScreen appointmentId={screen.appointmentId} navigate={navigate} />;
     case 'analysis':
       return <AnalysisScreen appointmentId={screen.appointmentId} navigate={navigate} />;
+    case 'treatment':
+      return <TreatmentScreen appointmentId={screen.appointmentId} navigate={navigate} />;
     case 'interviewSummary':
       return <InterviewSummaryScreen appointmentId={screen.appointmentId} navigate={navigate} />;
   }

@@ -8,6 +8,7 @@ import { InterviewChart } from '../components/InterviewChart';
 import { getPatient } from '../data/patients';
 import { canSubmitAnalysis, evaluateAnalysis, getSelectableFindings } from '../game/analysis';
 import { buildChart } from '../game/interview';
+import { stableShuffle } from '../game/shuffle';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from './types';
 
@@ -71,7 +72,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
             <section className="panel">
               <h2 className="panel__title">ステップ2　見立てを選ぶ</h2>
               <HypothesisPicker
-                hypotheses={patient.analysis.hypotheses}
+                hypotheses={stableShuffle(patient.analysis.hypotheses, `${appointmentId}:hyp`)}
                 selected={shownHypothesisId}
                 onSelect={setHypothesisId}
                 disabled={!!saved}
@@ -83,8 +84,14 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
                 <AnalysisResultCard result={result} />
                 <section className="panel summary__next">
                   <h2 className="panel__title">次の工程</h2>
-                  <p className="muted">施術のシミュレーションは、次のアップデートで追加予定です。</p>
-                  <button type="button" className="btn btn--block" disabled>施術へ進む（準備中）</button>
+                  <p className="muted">見立てをもとに、施術の方針と患者さんへの声かけを決めます。</p>
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--block"
+                    onClick={() => navigate({ name: 'treatment', appointmentId })}
+                  >
+                    {state.treatments[appointmentId] ? '施術の結果を見る' : '施術へ進む'}
+                  </button>
                 </section>
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
                   ホームへ戻る

@@ -87,6 +87,32 @@ export interface CaseAnalysisData {
   hypotheses: Hypothesis[];
 }
 
+/** 施術シミュレーションの選択肢。具体的な手技ではなく、方針・声かけ・助言を抽象的に選ぶ。 */
+export interface TreatmentOption {
+  id: string;
+  label: string;
+  description: string;
+  /** 満足度への加点（マイナスもあり） */
+  points: number;
+  /** 選んだときに表示する講評 */
+  feedback: string;
+}
+
+export type SatisfactionTier = 'high' | 'mid' | 'low';
+
+/** 施術シミュレーションのデータ。満足度は満点 100 を想定して points を設計する。 */
+export interface TreatmentData {
+  plans: TreatmentOption[];
+  communications: TreatmentOption[];
+  advices: TreatmentOption[];
+  /** 選べる生活アドバイスの最大数 */
+  maxAdvice: number;
+  /** 満足度の段階ごとの患者の反応 */
+  reactions: Record<SatisfactionTier, Utterance[]>;
+  /** 満足度の段階ごとの、今後の方針メモ */
+  followUp: Record<SatisfactionTier, string>;
+}
+
 export interface Patient {
   id: string;
   name: string;
@@ -116,4 +142,5 @@ export interface Patient {
    */
   requiredFacts: string[];
   analysis: CaseAnalysisData;
+  treatment: TreatmentData;
 }

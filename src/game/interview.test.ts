@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PATIENTS, getPatient } from '../data/patients';
 import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { validateAnalysis } from './analysis';
+import { validateTreatment } from './treatment';
 import {
   buildChart,
   buildTranscript,
@@ -14,11 +15,21 @@ const sato = getPatient('sato-misaki')!;
 
 describe('患者データ', () => {
   it.each(PATIENTS.map((p) => [p.id, p] as const))('%s の整合性に問題がない', (_id, p) => {
-    expect([...validatePatient(p), ...validateAnalysis(p)]).toEqual([]);
+    expect([...validatePatient(p), ...validateAnalysis(p), ...validateTreatment(p)]).toEqual([]);
   });
 
   it('予約表の患者がすべて登録されている', () => {
     for (const a of INITIAL_APPOINTMENTS) expect(getPatient(a.patientId)).toBeDefined();
+  });
+});
+
+describe('選択肢の並び', () => {
+  it('同じシードなら同じ順、データ上の先頭（正解）が画面の先頭に固定されない', async () => {
+    const { stableShuffle } = await import('./shuffle');
+    const opts = sato.treatment.plans;
+    expect(stableShuffle(opts, 'a').map((o) => o.id)).toEqual(stableShuffle(opts, 'a').map((o) => o.id));
+    const firsts = new Set(['a', 'b', 'c', 'd', 'e', 'f'].map((seed) => stableShuffle(opts, seed)[0].id));
+    expect(firsts.size).toBeGreaterThan(1);
   });
 });
 
