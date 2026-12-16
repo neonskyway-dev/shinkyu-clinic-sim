@@ -4,6 +4,10 @@ import { DaySummary } from '../components/DaySummary';
 import { ReviewsPanel } from '../components/ReviewsPanel';
 import { AppointmentList } from '../components/AppointmentList';
 import { Disclaimer } from '../components/Disclaimer';
+import { DayEndDialog } from '../components/DayEndDialog';
+import { LedgerPanel } from '../components/LedgerPanel';
+import { UpgradeShop } from '../components/UpgradeShop';
+import { useState } from 'react';
 import { ReviewStars } from '../components/ReviewStars';
 import { StatCard } from '../components/StatCard';
 import { getPatient } from '../data/patients';
@@ -15,6 +19,7 @@ import type { Navigate } from './types';
 
 export function HomeScreen({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
+  const [dayEnd, setDayEnd] = useState(false);
   const { clinic } = state;
   const appointments = todaysAppointments(state);
   const rank = getRank(clinic.rankLevel);
@@ -109,6 +114,9 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
         </section>
 
         {remaining === 0 && treated.length > 0 && <DaySummary treatments={treated} />}
+        {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} onDone={() => window.scrollTo({ top: 0 })} />}
+        <LedgerPanel />
+        <UpgradeShop />
         <ReviewsPanel appointments={state.appointments} treatments={state.treatments} />
 
         <div className="home__cta">
@@ -116,12 +124,9 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
             <button
               type="button"
               className="btn btn--primary btn--large btn--block"
-              onClick={() => {
-                dispatch({ type: 'endDay' });
-                window.scrollTo({ top: 0 });
-              }}
+              onClick={() => setDayEnd(true)}
             >
-              本日の診療を終えて、翌日へ
+              本日の診療を終える（決算）
             </button>
           ) : (
             <button

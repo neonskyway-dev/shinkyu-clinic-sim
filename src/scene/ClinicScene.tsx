@@ -9,6 +9,8 @@ import { useGame } from '../state/GameContext';
 import type { Navigate } from '../screens/types';
 import { SceneEngine, loadSceneAssets, type Marker, type ScenePatient } from './engine';
 import { CutIn } from '../components/anim';
+import { DayEndDialog } from '../components/DayEndDialog';
+import { GOAL_DAYS } from '../game/business';
 import { SceneDialogue } from './SceneDialogue';
 import { CheckupDialogue } from './CheckupDialogue';
 import { VIEW } from './world';
@@ -36,6 +38,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const [error, setError] = useState<string | null>(null);
   const [near, setNear] = useState<ScenePatient | null>(null);
   const [dialogueFor, setDialogueFor] = useState<string | null>(null);
+  const [dayEnd, setDayEnd] = useState(false);
   const [checkupFor, setCheckupFor] = useState<string | null>(null);
   const dialogueOpen = dialogueFor !== null || checkupFor !== null;
 
@@ -209,6 +212,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             <span className="chip"><small>所持金</small>{formatMoney(state.clinic.money)}</span>
             <span className="chip"><small>患者</small>{state.clinic.totalPatients}名</span>
             <span className="chip"><small>ランク</small>Lv.{rank.level}</span>
+            <span className="chip"><small>残り</small>{GOAL_DAYS - state.day + 1}日</span>
             <span className="chip chip--stars"><small>口コミ</small>{state.clinic.review.count > 0 ? `★${state.clinic.review.average.toFixed(1)}` : '―'}</span>
           </div>
           {!ready && !error && <div className="scene__loading">院内を準備しています…</div>}
@@ -228,6 +232,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
           )}
         </div>
 
+        {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} />}
         <div className="scene__bar">
           <p className="scene__tip">
             {remaining > 0
@@ -244,11 +249,9 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
               <button
                 type="button"
                 className="btn btn--primary"
-                onClick={() => {
-                  dispatch({ type: 'endDay' });
-                }}
+                onClick={() => setDayEnd(true)}
               >
-                本日の診療を終えて、翌日へ
+                本日の診療を終える（決算）
               </button>
             )}
           </div>

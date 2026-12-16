@@ -3,6 +3,7 @@ import { AnalysisScreen } from './screens/AnalysisScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { InterviewSummaryScreen } from './screens/InterviewSummaryScreen';
 import { ClinicScene } from './scene/ClinicScene';
+import { EndingScreen } from './screens/EndingScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { TreatmentScreen } from './screens/TreatmentScreen';
 import type { Screen } from './screens/types';
@@ -37,6 +38,7 @@ export function App() {
   }, [state.initialized]);
 
   if (!state.initialized) return <SetupScreen />;
+  if (state.status !== 'playing') return <EndingScreen />;
 
   const view = renderScreen();
   return (

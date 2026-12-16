@@ -319,7 +319,8 @@ describe('全患者の通しプレイ', () => {
     expect(ids.filter((id) => !isNew(id)).every((id) => s.treatments[id].satisfaction >= 78)).toBe(true);
     expect(s.appointments.every((a) => a.day === s.day || a.status === 'treated')).toBe(true);
     const revenue = Object.values(s.treatments).reduce((sum, t) => sum + t.revenue, 0);
-    expect(s.clinic.money).toBe(createInitialState().clinic.money + revenue);
+    const expenses = s.ledger.reduce((sum, l) => sum + l.expenses, 0);
+    expect(s.clinic.money).toBe(createInitialState().clinic.money + revenue - expenses);
     expect(s.clinic.rankLevel).toBe(3);
   });
 

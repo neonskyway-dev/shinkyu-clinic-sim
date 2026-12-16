@@ -3,7 +3,7 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface ClinicState {
   name: string;
@@ -14,7 +14,21 @@ export interface ClinicState {
   rankLevel: number;
   /** 口コミ（件数 0 のときは未評価） */
   review: { average: number; count: number };
+  /** 導入した設備・雇ったスタッフ（src/game/business.ts の UPGRADES の id） */
+  upgrades: string[];
 }
+
+/** 1日の収支（1日の終わりに記録） */
+export interface DailyLedger {
+  day: number;
+  patients: number;
+  revenue: number;
+  expenses: number;
+  profit: number;
+}
+
+/** playing＝営業中 / finished＝期限まで営業した / bankrupt＝資金が尽きて閉院 */
+export type GameStatus = 'playing' | 'finished' | 'bankrupt';
 
 export type AppointmentStatus = 'waiting' | 'inInterview' | 'interviewed' | 'analyzed' | 'treated';
 
@@ -91,4 +105,9 @@ export interface GameState {
   treatments: Record<string, TreatmentRecord>;
   /** key は patient.id */
   progress: Record<string, PatientProgress>;
+  /** 日ごとの収支 */
+  ledger: DailyLedger[];
+  status: GameStatus;
+  /** 開業時の所持金（成績の計算に使う） */
+  initialMoney: number;
 }

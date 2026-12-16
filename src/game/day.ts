@@ -2,15 +2,14 @@
  * 日の進行のルール（画面に依存しない純粋関数）。
  * 翌日の予約を、来院状況から決める：
  *   1. まだ来ていない新患（登録順）
- *   2. よくなって通院を卒業してから RELAPSE_DAYS 日たった患者（ふたたび初診として来院）
+ *   2. よくなって通院を卒業してから数日たった患者（ふたたび初診として来院。日数は business.ts）
  *   3. 枠が余れば、通院中の患者の再診（回復の遅い順）。経過はこの時点で決まる
  */
 import { PATIENTS } from '../data/patients';
 import type { Appointment, GameState } from '../types/game';
 import { trendFor } from './checkup';
+import { relapseDays } from './business';
 import { SLOT_TIMES, dailyCapacity } from './rules';
-
-export const RELAPSE_DAYS = 4;
 
 export interface DayPlan {
   appointments: Appointment[];
@@ -27,12 +26,12 @@ export function canEndDay(state: GameState): boolean {
 
 export function planNextDay(state: GameState): DayPlan {
   const day = state.day + 1;
-  const capacity = dailyCapacity(state.clinic.rankLevel);
+  const capacity = dailyCapacity(state.clinic.rankLevel, state.clinic.upgrades);
 
   const seen = new Set(state.appointments.map((a) => a.patientId));
   const relapsed = PATIENTS.filter((p) => {
     const pr = state.progress[p.id];
-    return pr && pr.status === 'recovered' && day - pr.since >= RELAPSE_DAYS;
+    return pr && pr.status === 'recovered' && day - pr.since >= relapseDays(state.clinic);
   });
   const newcomers = [...PATIENTS.filter((p) => !seen.has(p.id)), ...relapsed].slice(0, capacity);
 

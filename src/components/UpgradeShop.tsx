@@ -1,0 +1,48 @@
+import { UPGRADES, canBuyUpgrade, hasUpgrade } from '../game/business';
+import { formatMoney } from '../game/format';
+import { useGame } from '../state/GameContext';
+
+/** 設備投資・スタッフの雇用。 */
+export function UpgradeShop() {
+  const { state, dispatch } = useGame();
+  const { clinic } = state;
+  return (
+    <section className="panel" aria-labelledby="shop-title">
+      <div className="panel__head">
+        <h2 id="shop-title" className="panel__title">設備投資</h2>
+        <span className="muted">所持金 {formatMoney(clinic.money)}</span>
+      </div>
+      <ul className="shop">
+        {UPGRADES.map((u) => {
+          const owned = hasUpgrade(clinic, u.id);
+          const lockedRank = clinic.rankLevel < (u.minRank ?? 1);
+          return (
+            <li key={u.id} className={`shop__item${owned ? ' is-owned' : ''}`}>
+              <div>
+                <p className="shop__name">{u.label}</p>
+                <p className="shop__desc">{u.description}</p>
+              </div>
+              <div className="shop__buy">
+                <span className="shop__cost">{formatMoney(u.cost)}</span>
+                {owned ? (
+                  <span className="shop__owned">導入済み</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--small"
+                    disabled={!canBuyUpgrade(clinic, u.id) || state.status !== 'playing'}
+                    onClick={() => {
+                      if (window.confirm(`${u.label}（${formatMoney(u.cost)}）を導入しますか？`)) dispatch({ type: 'buyUpgrade', id: u.id });
+                    }}
+                  >
+                    {lockedRank ? `ランク${u.minRank}から` : '導入する'}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

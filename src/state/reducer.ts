@@ -2,6 +2,7 @@ import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { getPatient } from '../data/patients';
 import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
 import { canEndDay, planNextDay } from '../game/day';
+import { GOAL_DAYS, canBuyUpgrade, extraRevenue, getUpgrade, satisfactionBonus, todaysLedger, type UpgradeId } from '../game/business';
 import { evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
@@ -17,6 +18,7 @@ export type GameAction =
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
   | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[] }
   | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId }
+  | { type: 'buyUpgrade'; id: UpgradeId }
   | { type: 'endDay' }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
@@ -32,12 +34,16 @@ export function createInitialState(): GameState {
       totalPatients: 0,
       rankLevel: 1,
       review: { average: 0, count: 0 },
+      upgrades: [],
     },
     appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const })),
     interviews: {},
     analyses: {},
     treatments: {},
     progress: {},
+    ledger: [],
+    status: 'playing',
+    initialMoney: INITIAL_MONEY,
   };
 }
 
@@ -154,7 +160,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const appt = state.appointments.find((a) => a.id === action.appointmentId);
       const isReturn = appt?.visit === 'return';
       const before = isReturn ? { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 } : state.clinic;
-      const settled = settleTreatment(before, result.satisfaction, isReturn ? FEE_RETURN : FEE_PER_PATIENT);
+      const satisfaction = Math.min(100, result.satisfaction + satisfactionBonus(state.clinic));
+      const fee = (isReturn ? FEE_RETURN : FEE_PER_PATIENT) + extraRevenue(state.clinic);
+      const settled = settleTreatment(before, satisfaction, fee);
       const prev = state.progress[patient.id];
       const progress = {
         ...state.progress,
@@ -180,7 +188,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             patientId: patient.id,
             ...input,
             adviceIds: [...input.adviceIds],
-            satisfaction: result.satisfaction,
+            satisfaction,
             revenue: settled.revenue,
             reviewStars: settled.reviewStars,
             rankBefore: settled.rankBefore,
@@ -198,7 +206,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const trend = appt.trend ?? trendFor(patient, prev, appt.day);
       const result = evaluateCheckup(trend, action.policyId);
       const before = { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 };
-      const settled = settleTreatment(before, result.satisfaction, result.revenue);
+      const satisfaction = Math.min(100, result.satisfaction + satisfactionBonus(state.clinic));
+      const revenue = result.revenue > 0 ? result.revenue + extraRevenue(state.clinic) : 0;
+      const settled = settleTreatment(before, satisfaction, revenue);
       return {
         ...state,
         clinic: settled.clinic,
@@ -210,7 +220,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             planId: `checkup:${action.policyId}`,
             communicationId: '',
             adviceIds: [],
-            satisfaction: result.satisfaction,
+            satisfaction,
             revenue: settled.revenue,
             reviewStars: settled.reviewStars,
             rankBefore: settled.rankBefore,
@@ -228,11 +238,26 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'endDay': {
-      if (!canEndDay(state)) return state;
-      const plan = planNextDay(state);
+    case 'buyUpgrade': {
+      const u = getUpgrade(action.id);
+      if (!u || state.status !== 'playing' || !canBuyUpgrade(state.clinic, action.id)) return state;
       return {
         ...state,
+        clinic: { ...state.clinic, money: state.clinic.money - u.cost, upgrades: [...state.clinic.upgrades, u.id] },
+      };
+    }
+
+    case 'endDay': {
+      if (state.status !== 'playing' || !canEndDay(state)) return state;
+      // 1日の終わりに経費を払い、収支を記録する
+      const ledger = todaysLedger(state);
+      const clinic = { ...state.clinic, money: state.clinic.money - ledger.expenses };
+      const closed = { ...state, clinic, ledger: [...state.ledger, ledger] };
+      if (clinic.money < 0) return { ...closed, status: 'bankrupt' };
+      if (state.day >= GOAL_DAYS) return { ...closed, status: 'finished' };
+      const plan = planNextDay(closed);
+      return {
+        ...closed,
         day: state.day + 1,
         appointments: [...state.appointments, ...plan.appointments],
       };

@@ -1,0 +1,46 @@
+import { GOAL_DAYS, RENT_PER_DAY } from '../game/business';
+import { formatMoney } from '../game/format';
+import { useGame } from '../state/GameContext';
+
+/** 目標と、日ごとの収支。 */
+export function LedgerPanel() {
+  const { state } = useGame();
+  const recent = state.ledger.slice(-7).reverse();
+  const total = state.ledger.reduce((s, l) => s + l.profit, 0);
+  const left = GOAL_DAYS - state.day + 1;
+  return (
+    <section className="panel" aria-labelledby="ledger-title">
+      <div className="panel__head">
+        <h2 id="ledger-title" className="panel__title">収支と目標</h2>
+        <span className="muted">残り {left} 日</span>
+      </div>
+      <p className="muted">
+        {GOAL_DAYS}日間の営業で、所持金・口コミ・施設ランクを伸ばしましょう。毎日 {formatMoney(RENT_PER_DAY)} の家賃・光熱費がかかり、所持金が尽きると閉院です。
+      </p>
+      <div className="goal-bar" aria-label={`${state.day}日目／${GOAL_DAYS}日`}>
+        <span style={{ width: `${Math.min(100, ((state.day - 1) / GOAL_DAYS) * 100)}%` }} />
+      </div>
+      {recent.length > 0 && (
+        <table className="ledger-table">
+          <thead>
+            <tr><th>日</th><th>患者</th><th>売上</th><th>経費</th><th>収支</th></tr>
+          </thead>
+          <tbody>
+            {recent.map((l) => (
+              <tr key={l.day}>
+                <td>{l.day}日目</td>
+                <td>{l.patients}名</td>
+                <td>{formatMoney(l.revenue)}</td>
+                <td>{formatMoney(l.expenses)}</td>
+                <td className={l.profit >= 0 ? 'plus' : 'minus'}>{l.profit >= 0 ? '+' : '−'}{formatMoney(Math.abs(l.profit))}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><td colSpan={4}>これまでの合計</td><td className={total >= 0 ? 'plus' : 'minus'}>{total >= 0 ? '+' : '−'}{formatMoney(Math.abs(total))}</td></tr>
+          </tfoot>
+        </table>
+      )}
+    </section>
+  );
+}

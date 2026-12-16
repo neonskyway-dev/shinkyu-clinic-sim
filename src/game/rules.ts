@@ -2,7 +2,7 @@
 
 export const DEFAULT_CLINIC_NAME = 'さくら鍼灸院';
 export const CLINIC_NAME_MAX_LENGTH = 20;
-export const INITIAL_MONEY = 500_000;
+export const INITIAL_MONEY = 300_000;
 
 /** 診療報酬（固定額）。初診の患者は初診料と施術料の合計を受け取る。 */
 export const FEES = { firstVisit: 3_000, treatment: 4_000 } as const;
@@ -11,10 +11,14 @@ export const FEE_PER_PATIENT = FEES.firstVisit + FEES.treatment;
 /** 再診は初診料がかからず、施術料のみ */
 export const FEE_RETURN = FEES.treatment;
 
-/** 1 日に診られる人数（施設ランクが上がるほど増える） */
-export const SLOT_TIMES = ['10:00', '11:00', '12:00', '14:00', '15:00'] as const;
-export function dailyCapacity(rankLevel: number): number {
-  return Math.min(SLOT_TIMES.length, 2 + rankLevel);
+/** 1 日に診られる人数（施設ランクと、ベッド・スタッフで増える） */
+export const SLOT_TIMES = ['10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00'] as const;
+/** 受け入れ人数を増やす設備（src/game/business.ts の UPGRADES の id） */
+const CAPACITY_UPGRADES = ['bed2', 'staff'];
+export function dailyCapacity(rankLevel: number, upgrades: readonly string[] = []): number {
+  // ランクで増えるのは Lv.3 まで。それ以上はベッド・スタッフの投資で増やす
+  const extra = upgrades.filter((u) => CAPACITY_UPGRADES.includes(u)).length;
+  return Math.min(SLOT_TIMES.length, 2 + Math.min(rankLevel, 3) + extra);
 }
 
 export interface RankRequirement {
@@ -46,6 +50,18 @@ export const FACILITY_RANKS: readonly FacilityRank[] = [
     label: '評判の鍼灸院',
     description: '口コミで遠方からも来院がある',
     requirement: { patients: 6, review: 4.0 },
+  },
+  {
+    level: 4,
+    label: '人気の鍼灸院',
+    description: '予約が埋まる日が増えてきた',
+    requirement: { patients: 40, review: 4.3 },
+  },
+  {
+    level: 5,
+    label: '地域でいちばん信頼される鍼灸院',
+    description: '「あそこなら安心」と紹介が絶えない',
+    requirement: { patients: 90, review: 4.5 },
   },
 ];
 

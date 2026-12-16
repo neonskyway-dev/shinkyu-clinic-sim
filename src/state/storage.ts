@@ -34,7 +34,11 @@ function isGameState(value: unknown): value is GameState {
     !!v.treatments &&
     typeof v.treatments === 'object' &&
     !!v.progress &&
-    typeof v.progress === 'object'
+    typeof v.progress === 'object' &&
+    Array.isArray(v.ledger) &&
+    Array.isArray(v.clinic.upgrades) &&
+    typeof v.status === 'string' &&
+    typeof v.initialMoney === 'number'
   );
 }
 
@@ -97,6 +101,18 @@ export function parseSave(raw: string | null): GameState | null {
     if (data && typeof data === 'object' && versionOf(data) === 5) {
       data = migrateV5toV6(data as GameState); // v5→v6：回復の度合いと、経過を聞く再診
     }
+    if (data && typeof data === 'object' && versionOf(data) === 6) {
+      const old = data as GameState;
+      // v6→v7：経費・設備投資・30日の目標。これまでの所持金はそのまま、開業時の所持金は旧ルールの額
+      data = {
+        ...old,
+        version: SAVE_VERSION,
+        clinic: { ...old.clinic, upgrades: [] },
+        ledger: [],
+        status: 'playing',
+        initialMoney: 500_000,
+      };
+    }
     return isGameState(data) ? data : null;
   } catch {
     return null;
@@ -128,7 +144,7 @@ function migrateV5toV6(old: GameState): GameState {
     if (!patient || !pr) return a;
     return { ...a, status: 'waiting' as const, trend: trendFor(patient, pr, a.day) };
   });
-  return { ...old, version: SAVE_VERSION, appointments, progress };
+  return { ...old, version: 6, appointments, progress } as unknown as GameState;
 }
 
 export const localSaveStorage: SaveStorage = {
