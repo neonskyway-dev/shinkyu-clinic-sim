@@ -2,6 +2,7 @@ import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { getPatient } from '../data/patients';
 import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
 import { canEndDay, planNextDay } from '../game/day';
+import { evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
 import { canAsk, canCompleteInterview } from '../game/interview';
@@ -15,6 +16,7 @@ export type GameAction =
   | { type: 'completeInterview'; appointmentId: string }
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
   | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[] }
+  | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId }
   | { type: 'endDay' }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
@@ -35,6 +37,7 @@ export function createInitialState(): GameState {
     interviews: {},
     analyses: {},
     treatments: {},
+    progress: {},
   };
 }
 
@@ -152,8 +155,21 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const isReturn = appt?.visit === 'return';
       const before = isReturn ? { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 } : state.clinic;
       const settled = settleTreatment(before, result.satisfaction, isReturn ? FEE_RETURN : FEE_PER_PATIENT);
+      const prev = state.progress[patient.id];
+      const progress = {
+        ...state.progress,
+        [patient.id]: isReturn && prev
+          ? { ...prev, score: Math.min(100, prev.score + 10) }
+          : {
+              score: initialScore(result.satisfaction),
+              // 施術を見合わせて受診を勧めた患者は、医療機関へ（再診には来ない）
+              status: input.planId === 'p_refer' ? ('referred' as const) : ('active' as const),
+              since: state.day,
+            },
+      };
       return {
         ...state,
+        progress,
         clinic: settled.clinic,
         appointments: state.appointments.map((a) =>
           a.id === action.appointmentId ? { ...a, status: 'treated' } : a,
@@ -174,16 +190,51 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'completeCheckup': {
+      const appt = state.appointments.find((a) => a.id === action.appointmentId);
+      const patient = appt && getPatient(appt.patientId);
+      const prev = patient && state.progress[patient.id];
+      if (!appt || !patient || !prev || appt.visit !== 'return' || appt.status === 'treated' || state.treatments[appt.id]) return state;
+      const trend = appt.trend ?? trendFor(patient, prev, appt.day);
+      const result = evaluateCheckup(trend, action.policyId);
+      const before = { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 };
+      const settled = settleTreatment(before, result.satisfaction, result.revenue);
+      return {
+        ...state,
+        clinic: settled.clinic,
+        appointments: state.appointments.map((a) => (a.id === appt.id ? { ...a, status: 'treated', trend } : a)),
+        treatments: {
+          ...state.treatments,
+          [appt.id]: {
+            patientId: patient.id,
+            planId: `checkup:${action.policyId}`,
+            communicationId: '',
+            adviceIds: [],
+            satisfaction: result.satisfaction,
+            revenue: settled.revenue,
+            reviewStars: settled.reviewStars,
+            rankBefore: settled.rankBefore,
+            rankAfter: settled.rankAfter,
+          },
+        },
+        progress: {
+          ...state.progress,
+          [patient.id]: {
+            score: Math.max(0, Math.min(100, prev.score + result.scoreDelta)),
+            status: result.next,
+            since: result.next === prev.status ? prev.since : state.day,
+          },
+        },
+      };
+    }
+
     case 'endDay': {
       if (!canEndDay(state)) return state;
       const plan = planNextDay(state);
-      if (plan.appointments.length === 0) return state;
       return {
         ...state,
         day: state.day + 1,
         appointments: [...state.appointments, ...plan.appointments],
-        interviews: { ...state.interviews, ...plan.interviews },
-        analyses: { ...state.analyses, ...plan.analyses },
       };
     }
 

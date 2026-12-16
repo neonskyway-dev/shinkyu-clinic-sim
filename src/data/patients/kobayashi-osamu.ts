@@ -7,6 +7,7 @@ import type { Patient } from '../../types/patient';
  */
 export const kobayashiOsamu: Patient = {
   id: 'kobayashi-osamu',
+  redFlag: true,
   name: '小林 修',
   kana: 'こばやし おさむ',
   age: 58,

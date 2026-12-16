@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getPatient } from '../data/patients';
-import { buildTranscript, canCompleteInterview, getAvailableQuestions } from '../game/interview';
+import { buildTranscript, canCompleteInterview, getAvailableQuestions, hasRequiredFacts, interviewBudget, questionsLeft } from '../game/interview';
 import { CutIn } from '../components/anim';
 import { Face } from './Face';
 import { moodOf, type Mood } from './expression';
@@ -89,8 +89,10 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
 
   if (!patient || !record) return null;
 
-  const available = getAvailableQuestions(patient, asked);
+  const left = questionsLeft(patient, asked);
+  const available = left > 0 ? getAvailableQuestions(patient, asked) : [];
   const canFinish = canCompleteInterview(patient, asked);
+  const enough = hasRequiredFacts(patient, asked);
 
   const ask = (questionId: string) => {
     const q = patient.questions.find((x) => x.id === questionId);
@@ -117,7 +119,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
 
   const speaker = line?.kind === 'doctor' ? 'doctor' : 'patient';
   const speakerName = line?.kind === 'doctor' ? '院長' : line?.kind === 'note' ? '' : patient.name;
-  const progress = `${asked.length} / ${patient.questions.length}`;
+  const budget = interviewBudget(patient);
 
   return (
     <div className="dlg" role="dialog" aria-label={`${patient.name}様との問診`}>
@@ -154,7 +156,15 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
         {menu && (
           <div className="dlg__menu" onClick={(e) => e.stopPropagation()}>
             <div className="dlg__name">院長</div>
-            <p className="dlg__prompt">何をたずねますか？<span className="dlg__progress">質問 {progress}</span></p>
+            <p className="dlg__prompt">
+              {left > 0 ? '何をたずねますか？' : '問診の時間が終わりました。'}
+              <span className="dlg__progress" aria-label={`あと ${left} 問聞けます`}>
+                {Array.from({ length: budget }, (_, i) => (
+                  <i key={i} className={i < left ? 'is-left' : ''} aria-hidden="true" />
+                ))}
+                のこり {left} 問
+              </span>
+            </p>
             <ul className="dlg__choices">
               {available.map((q) => (
                 <li key={q.id}>
@@ -163,7 +173,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
                   </button>
                 </li>
               ))}
-              {available.length === 0 && <li className="dlg__none">聞けることは、すべて聞きました。</li>}
+              {available.length === 0 && left > 0 && <li className="dlg__none">聞けることは、すべて聞きました。</li>}
             </ul>
             <div className="dlg__footer">
               <button type="button" className="btn btn--primary btn--small" onClick={finish} disabled={!canFinish}>
@@ -173,7 +183,8 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
                 いったん席をはずす
               </button>
             </div>
-            {!canFinish && <p className="dlg__hint">もう少し聞いてから、問診票にまとめましょう。</p>}
+            {!canFinish && <p className="dlg__hint">問診票に必要な情報が、まだそろっていません。</p>}
+            {canFinish && !enough && <p className="dlg__hint dlg__hint--warn">大事な情報を聞きもらしたまま、問診票をまとめることになります。</p>}
           </div>
         )}
       </div>

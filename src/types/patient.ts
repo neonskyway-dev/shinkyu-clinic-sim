@@ -145,4 +145,10 @@ export interface Patient {
   requiredFacts: string[];
   analysis: CaseAnalysisData;
   treatment: TreatmentData;
+  /** 聞ける質問の数（省略時は自動計算：最短の質問数＋2） */
+  interviewBudget?: number;
+  /** 危険な兆候がある（受診を勧めないまま再診すると悪化する） */
+  redFlag?: boolean;
+  /** 再診で話す経過の報告（なければ共通のせりふ） */
+  checkupLines?: Partial<Record<'better' | 'same' | 'worse', Utterance[]>>;
 }

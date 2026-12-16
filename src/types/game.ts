@@ -3,7 +3,7 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface ClinicState {
   name: string;
@@ -18,7 +18,7 @@ export interface ClinicState {
 
 export type AppointmentStatus = 'waiting' | 'inInterview' | 'interviewed' | 'analyzed' | 'treated';
 
-/** new＝初診（新患） / return＝再診（前回のカルテを引き継ぎ、施術から始める） */
+/** new＝初診（新患） / return＝再診（経過を聞いて方針を決める） */
 export type VisitType = 'new' | 'return';
 
 export interface Appointment {
@@ -30,6 +30,20 @@ export interface Appointment {
   time: string;
   status: AppointmentStatus;
   visit: VisitType;
+  /** 再診のみ：その日の経過（画面には出さず、患者の話から読み取る） */
+  trend?: Trend;
+}
+
+export type Trend = 'better' | 'same' | 'worse';
+
+/** 患者ごとの回復の度合いと、通院の状態。 */
+export interface PatientProgress {
+  /** 0〜100。高いほど回復している */
+  score: number;
+  /** active＝通院中 / recovered＝よくなって卒業 / referred＝医療機関へ */
+  status: 'active' | 'recovered' | 'referred';
+  /** 状態が変わった日 */
+  since: number;
 }
 
 /** 患者ごとの問診の進み具合。会話ログは質問 id の並びから復元する。 */
@@ -75,4 +89,6 @@ export interface GameState {
   analyses: Record<string, AnalysisRecord>;
   /** key は appointment.id */
   treatments: Record<string, TreatmentRecord>;
+  /** key は patient.id */
+  progress: Record<string, PatientProgress>;
 }

@@ -18,7 +18,7 @@ export interface SceneAssets {
   meta: SpriteMeta;
 }
 
-export type Marker = 'talk' | 'analyze' | 'treat' | null;
+export type Marker = 'talk' | 'checkup' | 'analyze' | 'treat' | null;
 
 export interface ScenePatient {
   appointmentId: string;
@@ -65,7 +65,7 @@ const SPRITE_SCALE = 2; // 画像は2倍の解像度で描いてある
 /** 画面を行き来しても位置が保たれるよう、セッション中の位置を覚えておく。 */
 const memory: { doctor: Vec | null; placed: Map<string, Vec> } = { doctor: null, placed: new Map() };
 
-export const MARKER_TEXT: Record<Exclude<Marker, null>, string> = { talk: '話す', analyze: '分析', treat: '施術' };
+export const MARKER_TEXT: Record<Exclude<Marker, null>, string> = { talk: '話す', checkup: '再診', analyze: '分析', treat: '施術' };
 
 export class SceneEngine {
   private doctor: Actor;

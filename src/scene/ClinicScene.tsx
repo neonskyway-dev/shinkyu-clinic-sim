@@ -10,6 +10,7 @@ import type { Navigate } from '../screens/types';
 import { SceneEngine, loadSceneAssets, type Marker, type ScenePatient } from './engine';
 import { CutIn } from '../components/anim';
 import { SceneDialogue } from './SceneDialogue';
+import { CheckupDialogue } from './CheckupDialogue';
 import { VIEW } from './world';
 
 const BASE = import.meta.env.BASE_URL;
@@ -24,7 +25,7 @@ const KEY_DIR: Record<string, [number, number]> = {
   ArrowDown: [0, -1], s: [0, -1], S: [0, -1],
 };
 
-const ACTION_LABEL = { talk: '話しかける', analyze: '症例を分析する', treat: '施術を行う' } as const;
+const ACTION_LABEL = { talk: '話しかける', checkup: '経過を聞く', analyze: '症例を分析する', treat: '施術を行う' } as const;
 
 export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
@@ -35,7 +36,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const [error, setError] = useState<string | null>(null);
   const [near, setNear] = useState<ScenePatient | null>(null);
   const [dialogueFor, setDialogueFor] = useState<string | null>(null);
-  const dialogueOpen = dialogueFor !== null;
+  const [checkupFor, setCheckupFor] = useState<string | null>(null);
+  const dialogueOpen = dialogueFor !== null || checkupFor !== null;
 
   const appointments = todaysAppointments(state);
   const scenePatients = useMemo<ScenePatient[]>(
@@ -44,7 +46,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         .filter((a) => a.status !== 'treated')
         .map((a) => {
           const p = getPatient(a.patientId)!;
-          const marker: Marker = a.status === 'interviewed' ? 'analyze' : a.status === 'analyzed' ? 'treat' : 'talk';
+          const marker: Marker = a.visit === 'return' ? 'checkup' : a.status === 'interviewed' ? 'analyze' : a.status === 'analyzed' ? 'treat' : 'talk';
           return { appointmentId: a.id, patientId: a.patientId, name: `${p.name} 様`, marker };
         }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,6 +69,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
       if (ap.status === 'interviewed') return navigate({ name: 'analysis', appointmentId });
       if (ap.status === 'analyzed') return navigate({ name: 'treatment', appointmentId });
       engineRef.current?.emote('!', appointmentId);
+      if (ap.visit === 'return') return setCheckupFor(appointmentId);
       if (ap.status === 'waiting') dispatch({ type: 'startInterview', appointmentId });
       setDialogueFor(appointmentId);
     },
@@ -219,6 +222,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
           {dayCard && !dialogueOpen && ready && (
             <CutIn text={`${state.day} 日目`} sub={state.clinic.name} onDone={() => setDayCard(false)} ms={1700} />
           )}
+          {checkupFor && <CheckupDialogue appointmentId={checkupFor} onClose={() => setCheckupFor(null)} />}
           {dialogueFor && (
             <SceneDialogue appointmentId={dialogueFor} navigate={navigate} onClose={() => setDialogueFor(null)} />
           )}

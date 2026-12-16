@@ -32,13 +32,94 @@ export function getAvailableQuestions(
   );
 }
 
-export function canAsk(patient: Patient, askedQuestionIds: readonly string[], questionId: string): boolean {
-  return getAvailableQuestions(patient, askedQuestionIds).some((q) => q.id === questionId);
+/** 問診の余裕：必要な情報をそろえる最短の質問数に、これだけ足した数まで聞ける。 */
+export const INTERVIEW_SLACK = 2;
+
+const budgetCache = new WeakMap<Patient, number>();
+
+/**
+ * 聞ける質問の数（問診の時間）。全部は聞けないので、何を聞くかを選ぶ必要がある。
+ * 必要な情報（requiredFacts）と分析の決め手（analysis.keyFindings）をすべて知るための
+ * 最短の質問数 ＋ INTERVIEW_SLACK。患者データの interviewBudget があればそちらを使う。
+ */
+export function interviewBudget(patient: Patient): number {
+  const cached = budgetCache.get(patient);
+  if (cached !== undefined) return cached;
+  const need = new Set([...patient.requiredFacts, ...(patient.analysis?.keyFindings ?? [])]);
+  const min = minimalQuestions(patient, need);
+  const budget = patient.interviewBudget ?? Math.min(patient.questions.length, min + INTERVIEW_SLACK);
+  budgetCache.set(patient, budget);
+  return budget;
 }
 
-export function canCompleteInterview(patient: Patient, askedQuestionIds: readonly string[]): boolean {
+/** need の情報をすべて知るのに必要な、最少の質問数。 */
+export function minimalQuestions(patient: Patient, need: ReadonlySet<string>): number {
+  return shortestQuestionOrder(patient, need).length;
+}
+
+/**
+ * need の情報をすべて知る、いちばん短い質問の順番（聞ける順に並べたもの）。
+ * 質問は10問前後なので全探索する。見つからなければ、聞ける質問すべて。
+ */
+export function shortestQuestionOrder(patient: Patient, need: ReadonlySet<string>): string[] {
+  const qs = patient.questions;
+  const n = qs.length;
+  let best: string[] | null = null;
+  for (let mask = 0; mask < 1 << n; mask++) {
+    let count = 0;
+    for (let m = mask; m; m &= m - 1) count++;
+    if (best && count >= best.length) continue;
+    // 選んだ質問を、出現条件を満たす順に聞けるか試す
+    const revealed = new Set(patient.initialFacts);
+    const left = qs.filter((_, i) => mask & (1 << i));
+    const order: string[] = [];
+    let progressed = true;
+    while (left.length && progressed) {
+      progressed = false;
+      for (let k = 0; k < left.length; k++) {
+        if ((left[k].requiresFacts ?? []).every((f) => revealed.has(f))) {
+          left[k].reveals.forEach((f) => revealed.add(f));
+          order.push(left[k].id);
+          left.splice(k, 1);
+          progressed = true;
+          break;
+        }
+      }
+    }
+    if (left.length === 0 && [...need].every((f) => revealed.has(f))) best = order;
+  }
+  return best ?? qs.map((q) => q.id);
+}
+
+/** 必要な情報と分析の決め手を、最短で聞く順番（テスト・データ検証用）。 */
+export function bestQuestionOrder(patient: Patient): string[] {
+  return shortestQuestionOrder(patient, new Set([...patient.requiredFacts, ...(patient.analysis?.keyFindings ?? [])]));
+}
+
+export function questionsLeft(patient: Patient, askedQuestionIds: readonly string[]): number {
+  return Math.max(0, interviewBudget(patient) - askedQuestionIds.length);
+}
+
+export function canAsk(patient: Patient, askedQuestionIds: readonly string[], questionId: string): boolean {
+  return (
+    questionsLeft(patient, askedQuestionIds) > 0 &&
+    getAvailableQuestions(patient, askedQuestionIds).some((q) => q.id === questionId)
+  );
+}
+
+/** 必要な情報がそろったか。 */
+export function hasRequiredFacts(patient: Patient, askedQuestionIds: readonly string[]): boolean {
   const revealed = getRevealedFactIds(patient, askedQuestionIds);
   return patient.requiredFacts.every((f) => revealed.has(f));
+}
+
+/** 問診を終えられるか：必要な情報がそろった、または聞ける質問が尽きた。 */
+export function canCompleteInterview(patient: Patient, askedQuestionIds: readonly string[]): boolean {
+  return (
+    hasRequiredFacts(patient, askedQuestionIds) ||
+    questionsLeft(patient, askedQuestionIds) === 0 ||
+    getAvailableQuestions(patient, askedQuestionIds).length === 0
+  );
 }
 
 export interface InterviewProgress {

@@ -5,6 +5,7 @@ import { getPatient } from '../data/patients';
 import { evaluateAnalysis } from '../game/analysis';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
+import { initialScore, trendFor } from '../game/checkup';
 import { SAVE_VERSION, type ClinicState, type GameState, type TreatmentRecord } from '../types/game';
 
 export const STORAGE_KEY = 'shinkyu-sim:save';
@@ -31,7 +32,9 @@ function isGameState(value: unknown): value is GameState {
     !!v.analyses &&
     typeof v.analyses === 'object' &&
     !!v.treatments &&
-    typeof v.treatments === 'object'
+    typeof v.treatments === 'object' &&
+    !!v.progress &&
+    typeof v.progress === 'object'
   );
 }
 
@@ -86,15 +89,46 @@ export function parseSave(raw: string | null): GameState | null {
       const old = data as GameState;
       data = {
         ...old,
-        version: SAVE_VERSION,
+        version: 5,
         // v4→v5：予約に「何日目か」と「初診／再診」を追加（既存の予約はすべて 1 日目の初診）
         appointments: old.appointments.map((a) => ({ ...a, day: 1, visit: 'new' as const })),
       };
+    }
+    if (data && typeof data === 'object' && versionOf(data) === 5) {
+      data = migrateV5toV6(data as GameState); // v5→v6：回復の度合いと、経過を聞く再診
     }
     return isGameState(data) ? data : null;
   } catch {
     return null;
   }
+}
+
+/** v5→v6：これまでの施術から回復の度合いを作り、施術待ちの再診を「経過を聞く再診」にする。 */
+function migrateV5toV6(old: GameState): GameState {
+  const progress: GameState['progress'] = {};
+  const ordered = [...old.appointments].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+  for (const a of ordered) {
+    const t = old.treatments[a.id];
+    if (!t) continue;
+    const prev = progress[a.patientId];
+    if (!prev || a.visit === 'new') {
+      progress[a.patientId] = {
+        score: initialScore(t.satisfaction),
+        status: t.planId === 'p_refer' ? 'referred' : 'active',
+        since: a.day,
+      };
+    } else {
+      prev.score = Math.min(100, prev.score + 10);
+    }
+  }
+  const appointments = old.appointments.map((a) => {
+    if (a.visit !== 'return' || old.treatments[a.id]) return a;
+    const patient = getPatient(a.patientId);
+    const pr = progress[a.patientId];
+    if (!patient || !pr) return a;
+    return { ...a, status: 'waiting' as const, trend: trendFor(patient, pr, a.day) };
+  });
+  return { ...old, version: SAVE_VERSION, appointments, progress };
 }
 
 export const localSaveStorage: SaveStorage = {

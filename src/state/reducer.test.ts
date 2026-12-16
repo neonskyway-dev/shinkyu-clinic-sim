@@ -7,6 +7,12 @@ import { FEE_PER_PATIENT, FEE_RETURN, dailyCapacity } from '../game/rules';
 const PATIENTS_COUNT = PATIENTS.length;
 import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
+import { bestQuestionOrder, interviewBudget } from '../game/interview';
+import { evaluateCheckup, type PolicyId } from '../game/checkup';
+import { SAVE_VERSION, type Trend } from '../types/game';
+
+const BEST_POLICY: Record<Trend, PolicyId> = { better: 'space', same: 'continue', worse: 'refer' };
+const WORST_POLICY: Record<Trend, PolicyId> = { better: 'refer', same: 'space', worse: 'space' };
 
 const appt = 'd1-1';
 
@@ -139,11 +145,19 @@ function playToday(s0: ReturnType<typeof createInitialState>, mode: Mode) {
     [...list].sort((x, y) => (mode === 'best' ? y.points - x.points : x.points - y.points)).slice(0, n).map((o) => o.id);
   for (const a of s.appointments.filter((x) => x.day === s0.day && x.status !== 'treated')) {
     const p = getPatient(a.patientId)!;
+    if (a.visit === 'return') {
+      s = gameReducer(s, { type: 'completeCheckup', appointmentId: a.id, policyId: (mode === 'best' ? BEST_POLICY : WORST_POLICY)[a.trend!] });
+      continue;
+    }
     if (a.visit === 'new') {
       s = gameReducer(s, { type: 'startInterview', appointmentId: a.id });
-      // 出現条件があるため、全質問を何周か試して、聞けるものをすべて聞く
-      for (let i = 0; i < p.questions.length; i++) {
-        for (const q of p.questions) s = gameReducer(s, { type: 'askQuestion', appointmentId: a.id, questionId: q.id });
+      if (mode === 'best') {
+        for (const q of bestQuestionOrder(p)) s = gameReducer(s, { type: 'askQuestion', appointmentId: a.id, questionId: q });
+      } else {
+        // 出現条件があるため、全質問を何周か試して、聞けるものを（時間の許す限り）聞く
+        for (let i = 0; i < p.questions.length; i++) {
+          for (const q of p.questions) s = gameReducer(s, { type: 'askQuestion', appointmentId: a.id, questionId: q.id });
+        }
       }
       s = gameReducer(s, { type: 'completeInterview', appointmentId: a.id });
       const best = p.analysis.hypotheses.find((h) => h.verdict === 'best')!;
@@ -204,29 +218,40 @@ describe('日の進行', () => {
     expect(new Set(day2.map((a) => a.time)).size).toBe(day2.length);
   });
 
-  it('新患がいなくなると、満足度の低かった患者の再診が来る（カルテを引き継ぐ）', () => {
+  it('新患がいなくなると、通院中の患者が再診に来る（経過は来院時に決まっている）', () => {
     let s = playDays(2, 'best');
     s = playToday(s, 'best');
     s = gameReducer(s, { type: 'endDay' });
     const day3 = s.appointments.filter((a) => a.day === 3);
     expect(day3.length).toBeGreaterThan(0);
-    expect(day3.every((a) => a.visit === 'return' && a.status === 'analyzed')).toBe(true);
-    for (const a of day3) {
-      expect(s.interviews[a.id].completed).toBe(true);
-      expect(s.analyses[a.id].patientId).toBe(a.patientId);
-    }
+    expect(day3.every((a) => a.visit === 'return' && a.status === 'waiting' && !!a.trend)).toBe(true);
+    // 受診を勧めて通院を終えた患者（小林さん）は再診に来ない
+    expect(day3.some((a) => a.patientId === 'kobayashi-osamu')).toBe(false);
+    expect(s.progress['kobayashi-osamu'].status).toBe('referred');
   });
 
-  it('再診は初診料がかからず、来院患者数は施術時に増える', () => {
+  it('再診は経過に合った方針で満足度が上がり、受診を勧めた日は施術料がない', () => {
     let s = playDays(2, 'best');
     s = playToday(s, 'best');
     s = gameReducer(s, { type: 'endDay' });
-    const ret = s.appointments.find((a) => a.day === 3)!;
-    const before = s.clinic;
-    s = playToday({ ...s, appointments: s.appointments.filter((a) => a.day < 3 || a.id === ret.id) }, 'best');
-    expect(s.treatments[ret.id].revenue).toBe(FEE_RETURN);
-    expect(s.clinic.money).toBe(before.money + FEE_RETURN);
-    expect(s.clinic.totalPatients).toBe(before.totalPatients + 1);
+    for (const ret of s.appointments.filter((a) => a.day === 3)) {
+      const before = s.clinic;
+      const best = evaluateCheckup(ret.trend!, BEST_POLICY[ret.trend!]);
+      s = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: BEST_POLICY[ret.trend!] });
+      expect(s.treatments[ret.id].revenue).toBe(ret.trend === 'worse' ? 0 : FEE_RETURN);
+      expect(s.treatments[ret.id].satisfaction).toBe(best.satisfaction);
+      expect(s.clinic.money).toBe(before.money + s.treatments[ret.id].revenue);
+      expect(s.clinic.totalPatients).toBe(before.totalPatients + 1);
+      // 同じ予約に2度は答えられない
+      expect(gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'continue' })).toBe(s);
+    }
+  });
+
+  it('経過に合わない方針は満足度が低い（悪化しているのに続けるのは最悪）', () => {
+    expect(evaluateCheckup('worse', 'continue').satisfaction).toBeLessThan(40);
+    expect(evaluateCheckup('worse', 'space').satisfaction).toBeLessThan(40);
+    expect(evaluateCheckup('better', 'space').next).toBe('recovered');
+    expect(evaluateCheckup('worse', 'refer').next).toBe('referred');
   });
 
   it('施術済みの予約に、問診の開始などの操作は受け付けない', () => {
@@ -236,13 +261,49 @@ describe('日の進行', () => {
     expect(again.appointments[0].status).toBe('treated');
   });
 
-  it('再診のとき、問診や分析をやり直す操作は受け付けない', () => {
+  it('再診のとき、問診や分析の操作は受け付けない', () => {
     let s = playDays(2, 'best');
     s = playToday(s, 'best');
     s = gameReducer(s, { type: 'endDay' });
     const ret = s.appointments.find((a) => a.day === 3)!;
-    const same = gameReducer(s, { type: 'completeAnalysis', appointmentId: ret.id, findingIds: ['f_chief'], hypothesisId: s.analyses[ret.id].hypothesisId });
-    expect(same).toBe(s);
+    expect(gameReducer(s, { type: 'completeAnalysis', appointmentId: ret.id, findingIds: ['f_chief'], hypothesisId: 'h' })).toBe(s);
+    expect(gameReducer(s, { type: 'completeTreatment', appointmentId: ret.id, planId: 'p', communicationId: 'c', adviceIds: [] })).toBe(s);
+  });
+
+  it('予約のない日も、1日を終えて翌日へ進める', () => {
+    let s = gameReducer(createInitialState(), { type: 'openClinic', name: 'x' });
+    s = { ...s, appointments: [] };
+    const next = gameReducer(s, { type: 'endDay' });
+    expect(next.day).toBe(2);
+  });
+});
+
+describe('問診の時間（聞ける質問の数）', () => {
+  it('全員、すべての質問は聞けないが、必要な情報と決め手は時間内にそろえられる', () => {
+    for (const p of PATIENTS) {
+      const budget = interviewBudget(p);
+      expect(budget, p.id).toBeLessThan(p.questions.length);
+      expect(bestQuestionOrder(p).length, p.id).toBeLessThanOrEqual(budget);
+    }
+  });
+
+  it('時間を使い切ると、それ以上は聞けず、必要な情報が欠けていても問診を終えられる', () => {
+    const p = getPatient('sato-misaki')!;
+    let s = gameReducer(createInitialState(), { type: 'openClinic', name: 'x' });
+    s = gameReducer(s, { type: 'startInterview', appointmentId: 'd1-1' });
+    const need = new Set(bestQuestionOrder(p));
+    // 必要でない質問から聞いていく
+    for (let round = 0; round < 3; round++) {
+      for (const q of p.questions.filter((x) => !need.has(x.id))) s = gameReducer(s, { type: 'askQuestion', appointmentId: 'd1-1', questionId: q.id });
+    }
+    const asked = s.interviews['d1-1'].askedQuestionIds;
+    expect(asked.length).toBeLessThanOrEqual(interviewBudget(p));
+    if (asked.length === interviewBudget(p)) {
+      const more = gameReducer(s, { type: 'askQuestion', appointmentId: 'd1-1', questionId: [...need][0] });
+      expect(more).toBe(s);
+      s = gameReducer(s, { type: 'completeInterview', appointmentId: 'd1-1' });
+      expect(s.interviews['d1-1'].completed).toBe(true);
+    }
   });
 });
 
@@ -250,9 +311,12 @@ describe('全患者の通しプレイ', () => {
   it('最良の選択なら、全員が満点の口コミ・最高ランクになる', () => {
     const s = playDays(4, 'best');
     const n = s.appointments.length;
-    expect(n).toBeGreaterThan(PATIENTS_COUNT);
+    expect(n).toBeGreaterThanOrEqual(PATIENTS_COUNT);
     expect(new Set(s.appointments.map((a) => a.patientId)).size).toBe(PATIENTS_COUNT);
-    expect(Object.values(s.treatments).every((t) => t.satisfaction === 100 && t.reviewStars === 5)).toBe(true);
+    const ids = Object.keys(s.treatments);
+    const isNew = (id: string) => s.appointments.find((a) => a.id === id)!.visit === 'new';
+    expect(ids.filter(isNew).every((id) => s.treatments[id].satisfaction === 100 && s.treatments[id].reviewStars === 5)).toBe(true);
+    expect(ids.filter((id) => !isNew(id)).every((id) => s.treatments[id].satisfaction >= 78)).toBe(true);
     expect(s.appointments.every((a) => a.day === s.day || a.status === 'treated')).toBe(true);
     const revenue = Object.values(s.treatments).reduce((sum, t) => sum + t.revenue, 0);
     expect(s.clinic.money).toBe(createInitialState().clinic.money + revenue);
@@ -336,7 +400,7 @@ describe('保存データ', () => {
       ),
     };
     const migrated = parseSave(JSON.stringify(v3))!;
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(SAVE_VERSION);
     expect(migrated.appointments.every((a) => a.day === 1 && a.visit === 'new')).toBe(true);
     expect(migrated.clinic.money).toBe(done.clinic.money);
     expect(migrated.clinic.rankLevel).toBe(2);
@@ -347,7 +411,7 @@ describe('保存データ', () => {
     const { analyses: _a, treatments: _t, ...rest } = playThrough();
     void _a; void _t;
     const migrated = parseSave(JSON.stringify({ ...rest, version: 1 }));
-    expect(migrated?.version).toBe(5);
+    expect(migrated?.version).toBe(SAVE_VERSION);
     expect(migrated?.analyses).toEqual({});
     expect(migrated?.treatments).toEqual({});
     expect(migrated?.clinic.name).toBe('ひなた鍼灸院');
@@ -362,5 +426,19 @@ describe('保存データ', () => {
     expect(parseSave('{broken')).toBeNull();
     expect(parseSave(JSON.stringify({ ...playThrough(), version: 999 }))).toBeNull();
     expect(parseSave(null)).toBeNull();
+  });
+
+  it('v5 の保存データは、回復の度合いを作り、施術待ちの再診を「経過を聞く再診」にする', () => {
+    const s = playDays(1, 'best');
+    const { progress: _omit, ...rest } = s;
+    void _omit;
+    const ret = { id: 'd2-1', patientId: 'sato-misaki', day: 2, time: '10:00', status: 'analyzed', visit: 'return' };
+    const v5 = { ...rest, version: 5, day: 2, appointments: [...s.appointments, ret] };
+    const migrated = parseSave(JSON.stringify(v5))!;
+    expect(migrated.version).toBe(SAVE_VERSION);
+    expect(migrated.progress['sato-misaki'].status).toBe('active');
+    const m = migrated.appointments.find((a) => a.id === 'd2-1')!;
+    expect(m.status).toBe('waiting');
+    expect(m.trend).toBeDefined();
   });
 });

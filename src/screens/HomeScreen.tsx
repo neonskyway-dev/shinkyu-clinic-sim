@@ -34,8 +34,8 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
   const remaining = appointments.filter((a) => a.status !== 'treated').length;
 
   const CTA_LABEL = {
-    waiting: '患者を診察する',
-    inInterview: '診察を再開する',
+    waiting: '院内で患者に話しかける',
+    inInterview: '院内で問診を再開する',
     interviewed: '症例を分析する',
     analyzed: '施術を行う',
     treated: '',
@@ -52,8 +52,8 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
       navigate({ name: 'treatment', appointmentId: next.id });
       return;
     }
-    dispatch({ type: 'startInterview', appointmentId: next.id });
-    navigate({ name: 'interview', appointmentId: next.id });
+    // 問診と再診は、院内で患者に話しかけて行う
+    navigate({ name: 'clinic' });
   };
 
   const reset = () => {

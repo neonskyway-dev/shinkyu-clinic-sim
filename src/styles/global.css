@@ -1465,3 +1465,14 @@ button {
 /* 施術後の患者の顔 */
 .reaction-face { width: 120px; flex: none; }
 .reaction-face .face img { clip-path: inset(0 0 14% 0); filter: drop-shadow(0 4px 6px rgba(40, 28, 18, 0.25)); }
+
+/* 問診の残り質問数（時間） */
+.dlg__progress { display: inline-flex; align-items: center; gap: 3px; }
+.dlg__progress i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.dlg__progress i.is-left { background: var(--sage); }
+.dlg__progress i:last-of-type { margin-right: 6px; }
+.dlg__hint--warn { color: #a3593f; }
+
+/* 再診の方針 */
+.dlg__policy { display: grid; gap: 2px; }
+.dlg__policy small { color: var(--muted); font-size: 0.78rem; }
