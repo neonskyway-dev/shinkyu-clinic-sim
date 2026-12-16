@@ -8,10 +8,13 @@ import { getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from '../screens/types';
 import { SceneEngine, loadSceneAssets, type Marker, type ScenePatient } from './engine';
+import { CutIn } from '../components/anim';
 import { SceneDialogue } from './SceneDialogue';
 import { VIEW } from './world';
 
 const BASE = import.meta.env.BASE_URL;
+/** 「N日目」のカードを出した最後の日（画面を行き来しても繰り返さない） */
+let lastAnnouncedDay = 0;
 const SPRITE_IDS = ['director', ...PATIENTS.map((p) => p.id)];
 
 const KEY_DIR: Record<string, [number, number]> = {
@@ -27,6 +30,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<SceneEngine | null>(null);
+  const [dayCard, setDayCard] = useState(lastAnnouncedDay !== state.day);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [near, setNear] = useState<ScenePatient | null>(null);
@@ -46,6 +50,13 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.appointments, state.day],
   );
+  useEffect(() => {
+    if (lastAnnouncedDay !== state.day) {
+      lastAnnouncedDay = state.day;
+      setDayCard(true);
+    }
+  }, [state.day]);
+
   const scenePatientsRef = useRef(scenePatients);
   scenePatientsRef.current = scenePatients;
 
@@ -55,6 +66,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
       if (!ap) return;
       if (ap.status === 'interviewed') return navigate({ name: 'analysis', appointmentId });
       if (ap.status === 'analyzed') return navigate({ name: 'treatment', appointmentId });
+      engineRef.current?.emote('!', appointmentId);
       if (ap.status === 'waiting') dispatch({ type: 'startInterview', appointmentId });
       setDialogueFor(appointmentId);
     },
@@ -203,6 +215,9 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
               {near.name}：{ACTION_LABEL[near.marker ?? 'talk']}
               <kbd>Space</kbd>
             </button>
+          )}
+          {dayCard && !dialogueOpen && ready && (
+            <CutIn text={`${state.day} 日目`} sub={state.clinic.name} onDone={() => setDayCard(false)} ms={1700} />
           )}
           {dialogueFor && (
             <SceneDialogue appointmentId={dialogueFor} navigate={navigate} onClose={() => setDialogueFor(null)} />

@@ -37,7 +37,24 @@ interface Actor {
   label?: string;
   marker?: Marker;
   appear: number; // 0→1 でふわっと現れる
+  phase: number; // 呼吸のずれ
+  puffTimer: number;
 }
+
+interface Fx {
+  kind: 'puff' | 'emote';
+  x: number; // 背景画像の座標
+  y: number;
+  age: number;
+  life: number;
+  text?: string;
+}
+
+/** 空気中のほこり（光の中をただよう）。位置は 0〜1 の割合。 */
+const MOTES = Array.from({ length: 22 }, (_, i) => {
+  const r = (n: number) => ((i * 7919 + n * 104729) % 10007) / 10007;
+  return { x: r(1), y: r(2), speed: 0.015 + r(3) * 0.03, sway: 0.02 + r(4) * 0.03, size: 1.2 + r(5) * 2, phase: r(6) * 6.28 };
+});
 
 const WALK_SPEED = 2.5; // m/秒
 const NPC_SPEED = 1.9;
@@ -54,6 +71,7 @@ export class SceneEngine {
   private doctor: Actor;
   private npcs = new Map<string, Actor & { patient: ScenePatient }>();
   private time = 0;
+  private fx: Fx[] = [];
   /** 患者のもとへ歩いている最中なら、その予約ID。着いたら onReach が呼ばれる。 */
   private goal: string | null = null;
   private heldKeys = { x: 0, y: 0 };
@@ -72,6 +90,8 @@ export class SceneEngine {
       path: [],
       walkClock: 0,
       appear: 1,
+      phase: 0,
+      puffTimer: 0,
     };
   }
 
@@ -98,6 +118,8 @@ export class SceneEngine {
         label: p.name,
         marker: p.marker,
         appear: placed ? 1 : 0,
+        phase: i * 1.7,
+        puffTimer: 0,
         patient: p,
       };
       memory.placed.set(p.appointmentId, spot);
@@ -175,6 +197,8 @@ export class SceneEngine {
 
   update(dt: number): void {
     this.time += dt;
+    for (const f of this.fx) f.age += dt;
+    this.fx = this.fx.filter((f) => f.age < f.life);
     // 院長
     const d = this.doctor;
     let moving = false;
@@ -199,19 +223,48 @@ export class SceneEngine {
       }
     }
     d.walkClock = moving ? d.walkClock + dt : 0;
+    this.puff(d, moving, dt);
     memory.doctor = { ...d.pos };
 
     // 患者
     for (const npc of this.npcs.values()) {
       npc.appear = Math.min(1, npc.appear + dt * 2.5);
-      const m = npc.path.length ? this.advance(npc, NPC_SPEED * dt) : false;
+      const hadPath = npc.path.length > 0;
+      const m = hadPath ? this.advance(npc, NPC_SPEED * dt) : false;
       npc.walkClock = m ? npc.walkClock + dt : 0;
+      this.puff(npc, m, dt);
+      if (hadPath && !npc.path.length) {
+        const s = worldToScreen(npc.pos.x, npc.pos.y, 1.45);
+        this.fx.push({ kind: 'emote', x: s.x + 22, y: s.y, age: 0, life: 1.1, text: '♪' });
+      }
       if (!npc.path.length) {
         // 着いたら、院長のほうを向く（話しかけやすいように）
         const near = this.distanceTo(npc.id) < 3;
         npc.dir = near ? dirOf(d.pos.x - npc.pos.x, d.pos.y - npc.pos.y, 'down') : 'down';
       }
     }
+  }
+
+  /** 歩いている間、足もとにほこりの煙を立てる。 */
+  private puff(a: Actor, moving: boolean, dt: number): void {
+    if (!moving) {
+      a.puffTimer = 0;
+      return;
+    }
+    a.puffTimer -= dt;
+    if (a.puffTimer <= 0) {
+      a.puffTimer = 0.18;
+      const s = worldToScreen(a.pos.x, a.pos.y);
+      this.fx.push({ kind: 'puff', x: s.x + (Math.random() - 0.5) * 10, y: s.y - 2, age: 0, life: 0.5 });
+    }
+  }
+
+  /** 感情のふきだし（♪や！）を出す。 */
+  emote(text: string, actorId?: string): void {
+    const a = actorId ? this.npcs.get(actorId) : this.doctor;
+    if (!a) return;
+    const s = worldToScreen(a.pos.x, a.pos.y, 1.45);
+    this.fx.push({ kind: 'emote', x: s.x + 22, y: s.y, age: 0, life: 1.1, text });
   }
 
   private advance(a: Actor, dist: number): boolean {
@@ -263,7 +316,68 @@ export class SceneEngine {
     const actors: Actor[] = [this.doctor, ...this.npcs.values()];
     actors.sort((a, b) => b.pos.y - a.pos.y); // 奥にいる人から描く
     for (const a of actors) this.drawActor(ctx, a);
+    this.drawFx(ctx);
     for (const a of actors) if (a.marker) this.drawMarker(ctx, a);
+    this.drawLight(ctx);
+  }
+
+  private drawFx(ctx: CanvasRenderingContext2D): void {
+    for (const f of this.fx) {
+      const t = f.age / f.life;
+      ctx.save();
+      if (f.kind === 'puff') {
+        ctx.globalAlpha = 0.35 * (1 - t);
+        ctx.fillStyle = '#fffaf0';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - t * 8, 4 + t * 9, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const pop = t < 0.2 ? t / 0.2 : 1;
+        ctx.globalAlpha = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+        ctx.translate(f.x, f.y - t * 18);
+        ctx.scale(0.4 + pop * 0.6, 0.4 + pop * 0.6);
+        ctx.font = '700 24px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#fffaf0';
+        ctx.fillStyle = '#c98f7a';
+        ctx.strokeText(f.text ?? '♪', 0, 0);
+        ctx.fillText(f.text ?? '♪', 0, 0);
+      }
+      ctx.restore();
+    }
+  }
+
+  /** 窓からさす光と、ただようほこり。 */
+  private drawLight(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    const sway = Math.sin(this.time * 0.5) * 10;
+    for (const w of LAYOUT.windows) {
+      const x0 = worldToScreen(w.x, LAYOUT.room.d, 0).x;
+      const x1 = worldToScreen(w.x + w.w, LAYOUT.room.d, 0).x;
+      const top = worldToScreen(0, LAYOUT.room.d, 0.9).y;
+      const g = ctx.createLinearGradient(0, top, 0, top + 360);
+      g.addColorStop(0, 'rgba(255, 244, 205, 0.30)');
+      g.addColorStop(1, 'rgba(255, 244, 205, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x0, top);
+      ctx.lineTo(x1, top);
+      ctx.lineTo(x1 + 150 + sway, top + 360);
+      ctx.lineTo(x0 + 110 + sway, top + 360);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (const m of MOTES) {
+      const y = ((m.y - this.time * m.speed) % 1 + 1) % 1;
+      const x = m.x + Math.sin(this.time * 0.8 + m.phase) * m.sway;
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * 2 + m.phase));
+      ctx.fillStyle = '#fff6dc';
+      ctx.beginPath();
+      ctx.arc(x * VIEW.imgW, y * VIEW.imgH, m.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   private drawActor(ctx: CanvasRenderingContext2D, a: Actor): void {
@@ -282,8 +396,14 @@ export class SceneEngine {
     const moving = a.walkClock > 0;
     const frame = moving ? Math.floor(a.walkClock * 8) % 4 : 0;
     const bob = moving && frame % 2 === 0 ? 0 : moving ? -2 : 0;
+    // 呼吸（立っているとき、足もとを軸にゆっくり伸び縮み）。歩くときは弾む
+    const breathe = moving ? 1 : 1 + 0.018 * Math.sin(this.time * 2.4 + a.phase);
+    const squash = moving && frame % 2 === 1 ? 0.97 : 1;
     ctx.save();
     ctx.globalAlpha = a.appear;
+    ctx.translate(s.x, s.y);
+    ctx.scale(1 / breathe, breathe * squash);
+    ctx.translate(-s.x, -s.y);
     ctx.drawImage(
       img,
       frame * frameW * SPRITE_SCALE,

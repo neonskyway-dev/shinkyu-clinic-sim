@@ -25,6 +25,7 @@ export const LAYOUT = layoutJson as unknown as {
   room: { w: number; d: number; wallH: number };
   pxPerUnit: number;
   props: Prop[];
+  windows: { x: number; w: number }[];
   spots: { door: Vec; doctorStart: Vec; waiting: Vec[] };
 };
 export const VIEW = viewJson as { imgW: number; imgH: number; originX: number; originY: number; pxPerY: number; pxPerZ: number };

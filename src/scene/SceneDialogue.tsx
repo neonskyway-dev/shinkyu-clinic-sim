@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getPatient } from '../data/patients';
 import { buildTranscript, canCompleteInterview, getAvailableQuestions } from '../game/interview';
+import { CutIn } from '../components/anim';
+import { Face } from './Face';
+import { moodOf, type Mood } from './expression';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from '../screens/types';
 
@@ -16,7 +19,6 @@ interface Props {
   onClose: () => void;
 }
 
-const BASE = import.meta.env.BASE_URL;
 const CHAR_MS = 32;
 
 /**
@@ -39,6 +41,9 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [cutIn, setCutIn] = useState(asked.length === 0);
+  const [patientMood, setPatientMood] = useState<Mood>('normal');
+  const [lineNo, setLineNo] = useState(0);
 
   const line = queue[index];
   const length = line ? line.text.length : 0;
@@ -49,6 +54,11 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
     const t = window.setTimeout(() => setShown((n) => n + 1), CHAR_MS);
     return () => window.clearTimeout(t);
   }, [line, shown, length]);
+
+  useEffect(() => {
+    if (line?.kind === 'patient') setPatientMood(moodOf(line.manner));
+    setLineNo((n) => n + 1);
+  }, [line]);
 
   const advance = useCallback(() => {
     if (menu || !line) return;
@@ -111,8 +121,23 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
 
   return (
     <div className="dlg" role="dialog" aria-label={`${patient.name}様との問診`}>
-      <img className={`dlg__face dlg__face--patient${speaker === 'patient' && !menu ? ' is-active' : ''}`} src={`${BASE}art/faces/${patient.id}.png`} alt="" />
-      <img className={`dlg__face dlg__face--doctor${speaker === 'doctor' || menu ? ' is-active' : ''}`} src={`${BASE}art/faces/director.png`} alt="" />
+      <Face
+        id={patient.id}
+        mood={patientMood}
+        talking={speaker === 'patient' && !menu && typing}
+        active={speaker === 'patient' && !menu}
+        bounceKey={lineNo}
+        className="dlg__face dlg__face--patient"
+      />
+      <Face
+        id="director"
+        mood="normal"
+        talking={speaker === 'doctor' && !menu && typing}
+        active={speaker === 'doctor' || menu}
+        bounceKey={lineNo}
+        className="dlg__face dlg__face--doctor"
+      />
+      {cutIn && <CutIn text="問診スタート！" sub={`${patient.name} 様`} onDone={() => setCutIn(false)} />}
       <div className="dlg__window" onClick={advance}>
         {!menu && line && (
           <>

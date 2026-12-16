@@ -1,11 +1,14 @@
 import { TIER_LABEL, type TreatmentResult } from '../game/treatment';
 import type { Patient } from '../types/patient';
-import { PatientAvatar } from './PatientAvatar';
+import { Face } from '../scene/Face';
+import { moodForTier } from '../scene/expression';
+import { Confetti } from './anim';
 
 export function TreatmentResultCard({ patient, result }: { patient: Patient; result: TreatmentResult }) {
   return (
     <>
-      <section className={`panel result result--tier-${result.tier}`} aria-labelledby="treat-result-title">
+      <section className={`panel result celebrate result--tier-${result.tier}`} aria-labelledby="treat-result-title">
+        {result.tier === 'high' && <Confetti />}
         <h2 id="treat-result-title" className="panel__title">施術の結果</h2>
         <p className="result__rating">{TIER_LABEL[result.tier]}</p>
         <div className="satisfaction" aria-label={`満足度 ${result.satisfaction}`}>
@@ -17,7 +20,9 @@ export function TreatmentResultCard({ patient, result }: { patient: Patient; res
         </div>
 
         <div className="summary__farewell reaction">
-          <PatientAvatar patient={patient} />
+          <div className="reaction-face">
+            <Face id={patient.id} mood={moodForTier(result.tier)} active bounceKey={result.tier} />
+          </div>
           <div>
             {result.reaction.map((line, i) => (
               <p key={i}>

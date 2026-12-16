@@ -4,7 +4,18 @@ import bpy
 from common import make_material, sphere, cylinder, box, empty
 
 
-def build_character(spec, height=1.0):
+EXPRESSIONS = {
+    'normal': {'eyes': 'open', 'brow': 'flat', 'mouth': 'closed'},
+    'talk': {'eyes': 'open', 'brow': 'flat', 'mouth': 'open'},
+    'smile': {'eyes': 'happy', 'brow': 'up', 'mouth': 'smile'},
+    'worried': {'eyes': 'open', 'brow': 'worry', 'mouth': 'worry', 'sweat': True},
+    'worriedTalk': {'eyes': 'open', 'brow': 'worry', 'mouth': 'open', 'sweat': True},
+    'surprised': {'eyes': 'wide', 'brow': 'up', 'mouth': 'o'},
+    'blink': {'eyes': 'closed', 'brow': 'flat', 'mouth': 'closed'},
+}
+
+
+def build_character(spec, height=1.0, expr='normal'):
     """spec: {skin, hair, hairStyle, clothes, glasses, pants?, shoes?, coat?}
     戻り値: dict(root, legs=(L,R), arms=(L,R), body)。顔は -Y 向き（カメラ側）。"""
     skin = make_material('skin', spec['skin'], 0.55)
@@ -49,14 +60,50 @@ def build_character(spec, height=1.0):
     for side in (-1, 1):
         sphere(f'ear{side}', (side * hr * 0.97, 0, -0.01 * s), (0.04 * s, 0.05 * s, 0.06 * s), skin, head)
 
-    # 顔（目・まゆ・口・ほほ）
+    # 顔（目・まゆ・口・ほほ）。表情は EXPRESSIONS で切り替える
+    ex = EXPRESSIONS[expr]
     ey = -hr * 0.9
+    mouth_m = make_material('mouth', '#b5604f', 0.5)
+    inside = make_material('inside', '#8a3b36', 0.5)
     for side in (-1, 1):
-        sphere(f'eye{side}', (side * 0.11 * s, ey, -0.01 * s), (0.04 * s, 0.025 * s, 0.055 * s), dark, head)
-        sphere(f'eyeh{side}', (side * 0.1 * s + 0.012 * s, ey - 0.02 * s, 0.012 * s), (0.014 * s, 0.01 * s, 0.017 * s), white, head)
-        box(f'brow{side}', (side * 0.11 * s, ey + 0.005 * s, 0.075 * s), (0.08 * s, 0.012 * s, 0.014 * s), hair, head)
+        ex_x = side * 0.11 * s
+        if ex['eyes'] == 'open':
+            sphere(f'eye{side}', (ex_x, ey, -0.01 * s), (0.04 * s, 0.025 * s, 0.055 * s), dark, head)
+            sphere(f'eyeh{side}', (side * 0.1 * s + 0.012 * s, ey - 0.02 * s, 0.012 * s), (0.014 * s, 0.01 * s, 0.017 * s), white, head)
+        elif ex['eyes'] == 'wide':
+            sphere(f'eye{side}', (ex_x, ey, -0.005 * s), (0.05 * s, 0.025 * s, 0.068 * s), dark, head)
+            sphere(f'eyeh{side}', (side * 0.1 * s + 0.014 * s, ey - 0.02 * s, 0.02 * s), (0.018 * s, 0.01 * s, 0.022 * s), white, head)
+        elif ex['eyes'] == 'closed':
+            sphere(f'eye{side}', (ex_x, ey - 0.005 * s, -0.02 * s), (0.045 * s, 0.015 * s, 0.01 * s), dark, head)
+        elif ex['eyes'] == 'happy':
+            # にっこり目：上に丸まった弧（小さな球をならべる）
+            for k, dx in enumerate((-0.032, -0.016, 0.0, 0.016, 0.032)):
+                sphere(f'arc{side}{k}', (ex_x + dx * s, ey - 0.005 * s, (-0.03 + 0.03 * (1 - (dx / 0.032) ** 2)) * s),
+                       (0.014 * s, 0.012 * s, 0.012 * s), dark, head)
+        bz = 0.075 * s + (0.025 * s if ex['brow'] == 'up' else 0)
+        br = box(f'brow{side}', (ex_x, ey + 0.005 * s, bz), (0.08 * s, 0.012 * s, 0.014 * s), hair, head)
+        if ex['brow'] == 'worry':
+            br.rotation_euler = (0, math.radians(side * 16 * -1), 0)  # 内側が上がる「困り眉」
+            br.location.z += 0.01 * s
+        elif ex['brow'] == 'angry':
+            br.rotation_euler = (0, math.radians(side * 14), 0)
         sphere(f'cheek{side}', (side * 0.19 * s, ey + 0.02 * s, -0.075 * s), (0.05 * s, 0.012 * s, 0.03 * s), blush, head)
-    sphere('mouth', (0, ey + 0.005 * s, -0.115 * s), (0.04 * s, 0.012 * s, 0.014 * s), make_material('mouth', '#b5604f', 0.5), head)
+    my = ey + 0.005 * s
+    m = ex['mouth']
+    if m == 'closed':
+        sphere('mouth', (0, my, -0.115 * s), (0.04 * s, 0.012 * s, 0.014 * s), mouth_m, head)
+    elif m == 'smile':
+        sphere('mouth', (0, my, -0.115 * s), (0.06 * s, 0.014 * s, 0.03 * s), inside, head)
+        sphere('tongue', (0, my - 0.003 * s, -0.128 * s), (0.03 * s, 0.01 * s, 0.014 * s), mouth_m, head)
+    elif m == 'open':
+        sphere('mouth', (0, my, -0.118 * s), (0.04 * s, 0.014 * s, 0.032 * s), inside, head)
+        sphere('tongue', (0, my - 0.003 * s, -0.13 * s), (0.026 * s, 0.01 * s, 0.014 * s), mouth_m, head)
+    elif m == 'o':
+        sphere('mouth', (0, my, -0.12 * s), (0.026 * s, 0.014 * s, 0.034 * s), inside, head)
+    elif m == 'worry':
+        sphere('mouth', (0, my, -0.122 * s), (0.034 * s, 0.012 * s, 0.01 * s), mouth_m, head)
+    if ex.get('sweat'):
+        sphere('sweat', (hr * 0.78, ey + 0.02 * s, 0.1 * s), (0.028 * s, 0.018 * s, 0.045 * s), make_material('sweat', '#9fd3f0', 0.15, emission=0.5), head)
     if spec.get('glasses'):
         for side in (-1, 1):
             bpy.ops.mesh.primitive_torus_add(location=(side * 0.11 * s, ey - 0.012 * s, -0.01 * s), rotation=(math.radians(90), 0, 0),

@@ -4,6 +4,7 @@ import { FEES, getRank } from '../game/rules';
 import type { TreatmentRecord, VisitType } from '../types/game';
 import type { Patient } from '../types/patient';
 import { ReviewStars } from './ReviewStars';
+import { Confetti, useCountUp } from './anim';
 
 /** 施術の確定で得られた診療報酬・口コミ・ランクの変化。 */
 export function SettlementCard({
@@ -15,17 +16,19 @@ export function SettlementCard({
   record: TreatmentRecord;
   visit?: VisitType;
 }) {
+  const amount = useCountUp(record.revenue);
   const rankedUp = record.rankAfter > record.rankBefore;
   const rank = getRank(record.rankAfter);
   return (
-    <section className="panel" aria-labelledby="settle-title">
+    <section className="panel celebrate" aria-labelledby="settle-title">
+      {rankedUp && <Confetti count={48} />}
       <h2 id="settle-title" className="panel__title">診療報酬と口コミ</h2>
 
       <dl className="field-list">
         <div>
           <dt>診療報酬</dt>
           <dd>
-            <span className="settle__amount">+{formatMoney(record.revenue)}</span>
+            <span className="settle__amount">+{formatMoney(amount)}</span>
             <span className="muted">
               {visit === 'return'
                 ? `　再診：施術料 ${formatMoney(FEES.treatment)}`
@@ -36,7 +39,7 @@ export function SettlementCard({
         <div>
           <dt>投稿された口コミ（{reviewerLabel(patient)}）</dt>
           <dd>
-            <ReviewStars average={record.reviewStars} count={1} />
+            <span className="stars-pop"><ReviewStars average={record.reviewStars} count={1} /></span>
             <p className="settle__comment">「{reviewComment(patient, record.satisfaction)}」</p>
           </dd>
         </div>
