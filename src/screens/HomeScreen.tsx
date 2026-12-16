@@ -1,4 +1,5 @@
 import { AppHeader } from '../components/AppHeader';
+import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
 import { AppointmentList } from '../components/AppointmentList';
 import { Disclaimer } from '../components/Disclaimer';
 import { ReviewStars } from '../components/ReviewStars';
@@ -37,6 +38,9 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
     <>
       <AppHeader clinicName={clinic.name} day={state.day} />
       <main className="page home">
+        <div className="banner banner--home">
+          <ClinicBackdrop scene="reception" />
+        </div>
         <section className="home__hero">
           <p className="home__eyebrow">本日の診療</p>
           <h1 className="home__title">{clinic.name}</h1>

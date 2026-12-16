@@ -36,7 +36,7 @@ export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmen
         </section>
 
         <section className="panel summary__farewell">
-          <PatientAvatar name={patient.name} />
+          <PatientAvatar patient={patient} />
           <div>
             {patient.farewell.map((line, i) => (
               <p key={i}>

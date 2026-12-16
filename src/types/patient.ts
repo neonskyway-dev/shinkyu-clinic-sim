@@ -58,6 +58,15 @@ export interface InterviewQuestion {
   requiresFacts?: string[];
 }
 
+/** 立ち絵の見た目。画像素材なしで SVG の立ち絵を描画する。 */
+export interface PatientAppearance {
+  skin: string;
+  hair: string;
+  hairStyle: 'bob' | 'long' | 'short' | 'bun' | 'parted';
+  clothes: string;
+  glasses?: boolean;
+}
+
 export interface Patient {
   id: string;
   name: string;
@@ -65,6 +74,7 @@ export interface Patient {
   kana: string;
   age: number;
   gender: '女性' | '男性' | 'その他';
+  appearance: PatientAppearance;
   occupation: string;
   /** 性格（院長メモとして表示される） */
   personality: string;

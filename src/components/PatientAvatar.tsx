@@ -1,13 +1,16 @@
+import type { Patient } from '../types/patient';
+import { PatientPortrait } from './art/PatientPortrait';
+
 interface Props {
-  name: string;
+  patient: Pick<Patient, 'name' | 'appearance'>;
   size?: 'md' | 'lg';
 }
 
-/** 画像素材の代わりに、姓の一文字を落ち着いた円形バッジで表示する。 */
-export function PatientAvatar({ name, size = 'md' }: Props) {
+/** 患者の立ち絵を円形に切り抜いて表示する。 */
+export function PatientAvatar({ patient, size = 'md' }: Props) {
   return (
     <span className={`avatar avatar--${size}`} aria-hidden="true">
-      {name.charAt(0)}
+      <PatientPortrait appearance={patient.appearance} />
     </span>
   );
 }

@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import type { TranscriptEntry } from '../game/interview';
-import { CHART_FIELD_LABELS } from '../types/patient';
+import { CHART_FIELD_LABELS, type Patient } from '../types/patient';
 import { PatientAvatar } from './PatientAvatar';
 
 interface Props {
   entries: TranscriptEntry[];
-  patientName: string;
+  patient: Patient;
 }
 
-export function ConversationLog({ entries, patientName }: Props) {
+export function ConversationLog({ entries, patient }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -25,9 +25,9 @@ export function ConversationLog({ entries, patientName }: Props) {
           </div>
         ) : (
           <div key={e.key} className="utterance utterance--patient">
-            <PatientAvatar name={patientName} />
+            <PatientAvatar patient={patient} />
             <div className="utterance__body">
-              <span className="utterance__speaker">{patientName}</span>
+              <span className="utterance__speaker">{patient.name}</span>
               <div className="bubble bubble--patient">
                 {e.lines.map((line, i) => (
                   <p key={i}>

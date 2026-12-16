@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
+import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
 import { ConversationLog } from '../components/ConversationLog';
 import { InterviewChart } from '../components/InterviewChart';
 import { PatientProfile } from '../components/PatientProfile';
@@ -69,6 +70,9 @@ export function InterviewScreen({ appointmentId, navigate }: { appointmentId: st
     <>
       <AppHeader clinicName={state.clinic.name} day={state.day} onBack={() => navigate({ name: 'home' })} backLabel="中断してホームへ" />
       <main className="page interview">
+        <div className="banner banner--room">
+          <ClinicBackdrop scene="room" />
+        </div>
         <div className="interview__heading">
           <div>
             <p className="home__eyebrow">問診</p>
@@ -101,7 +105,7 @@ export function InterviewScreen({ appointmentId, navigate }: { appointmentId: st
         <div className="interview__layout">
           <div className={`interview__main pane${tab === 'talk' ? ' is-active' : ''}`}>
             <section className="panel interview__talk" aria-label="会話">
-              <ConversationLog entries={view.transcript} patientName={patient.name} />
+              <ConversationLog entries={view.transcript} patient={patient} />
             </section>
             <section className="panel" aria-labelledby="questions-title">
               <h2 id="questions-title" className="panel__title">質問する</h2>

@@ -7,7 +7,7 @@ export function PatientProfile({ patient }: { patient: Patient }) {
     <section className="panel patient-profile" aria-labelledby="profile-title">
       <h2 id="profile-title" className="panel__title">受付票</h2>
       <div className="patient-profile__head">
-        <PatientAvatar name={patient.name} size="lg" />
+        <PatientAvatar patient={patient} size="lg" />
         <div>
           <p className="patient-profile__kana">{patient.kana}</p>
           <p className="patient-profile__name">{patient.name} 様</p>
