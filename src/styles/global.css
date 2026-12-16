@@ -1013,3 +1013,124 @@ button {
 .avatar {
   overflow: hidden;
 }
+
+/* ===== 症例の分析 ===== */
+.picker {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.picker__legend {
+  font-size: 0.875rem;
+  color: var(--text-sub);
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.picker__count {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--wood-dark);
+  font-weight: 600;
+}
+
+.picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.picker__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  line-height: 1.6;
+}
+
+.picker__item input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  accent-color: var(--wood-dark);
+}
+
+.picker__item:hover {
+  border-color: var(--wood);
+}
+
+.picker__item.is-checked {
+  background: var(--amber-soft);
+  border-color: var(--wood);
+}
+
+.picker__item.is-off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.picker__field {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.picker__text {
+  display: block;
+}
+
+.picker__text--strong {
+  font-weight: 600;
+}
+
+.picker:disabled .picker__item {
+  cursor: default;
+}
+
+.analysis__submit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.result__rating {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.result--good .result__rating {
+  color: var(--sage);
+}
+
+.result--fair .result__rating {
+  color: var(--wood-dark);
+}
+
+.result--retry .result__rating {
+  color: #9a5b45;
+}
+
+.result__hypothesis {
+  font-size: 0.875rem;
+  color: var(--text-sub);
+  margin-bottom: 10px;
+}
+
+.result__feedback {
+  margin-bottom: 16px;
+}

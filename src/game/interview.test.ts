@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PATIENTS, getPatient } from '../data/patients';
 import { INITIAL_APPOINTMENTS } from '../data/schedule';
+import { validateAnalysis } from './analysis';
 import {
   buildChart,
   buildTranscript,
@@ -13,7 +14,7 @@ const sato = getPatient('sato-misaki')!;
 
 describe('患者データ', () => {
   it.each(PATIENTS.map((p) => [p.id, p] as const))('%s の整合性に問題がない', (_id, p) => {
-    expect(validatePatient(p)).toEqual([]);
+    expect([...validatePatient(p), ...validateAnalysis(p)]).toEqual([]);
   });
 
   it('予約表の患者がすべて登録されている', () => {

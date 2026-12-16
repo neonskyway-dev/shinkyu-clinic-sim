@@ -5,6 +5,7 @@
 export type Screen =
   | { name: 'home' }
   | { name: 'interview'; appointmentId: string }
-  | { name: 'interviewSummary'; appointmentId: string };
+  | { name: 'interviewSummary'; appointmentId: string }
+  | { name: 'analysis'; appointmentId: string };
 
 export type Navigate = (screen: Screen) => void;

@@ -50,9 +50,13 @@ export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmen
 
         <section className="panel summary__next">
           <h2 className="panel__title">次の工程</h2>
-          <p className="muted">症例の分析と施術シミュレーションは、今後のアップデートで追加予定です。</p>
-          <button type="button" className="btn btn--block" disabled>
-            施術へ進む（準備中）
+          <p className="muted">集めた情報から重要な所見を選び、見立てを整理します。</p>
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            onClick={() => navigate({ name: 'analysis', appointmentId })}
+          >
+            {state.analyses[appointmentId] ? '症例の分析結果を見る' : '症例を分析する'}
           </button>
         </section>
 

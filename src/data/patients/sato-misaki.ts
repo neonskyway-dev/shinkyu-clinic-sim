@@ -130,4 +130,42 @@ export const satoMisaki: Patient = {
       reveals: ['f_hope'],
     },
   ],
+  analysis: {
+    maxFindings: 3,
+    keyFindings: ['f_onset', 'f_pattern', 'f_desk'],
+    hypotheses: [
+      {
+        id: 'h_posture',
+        label: '長時間の同じ姿勢による、首・肩まわりの疲れの蓄積',
+        description: 'パソコン作業の多さと、夕方に強まる経過に合う見立て。',
+        verdict: 'best',
+        feedback:
+          '夕方・パソコン作業の後に強まり、休日は軽いという経過が、作業姿勢による負担とよく合います。繁忙期で作業時間が延びた時期に悪化している点も一致します。',
+      },
+      {
+        id: 'h_stress',
+        label: '繁忙期のストレスと睡眠不足が、おもな原因',
+        description: '寝つきの悪さと、忙しい時期の悪化に注目した見立て。',
+        verdict: 'plausible',
+        feedback:
+          '睡眠やストレスは症状を長引かせる一因として考えられます。ただ、「夕方・作業後に強まる」という特徴までは説明しきれません。作業環境の面も合わせて見る必要があります。',
+      },
+      {
+        id: 'h_serious',
+        label: '神経や内臓の病気が隠れていて、緊急に受診が必要',
+        description: '重い病気の可能性を最優先に考える見立て。',
+        verdict: 'unsupported',
+        feedback:
+          '整形外科で画像検査に異常がなく、しびれやめまいもありません。今の情報からは根拠が乏しい見立てです。ただし、症状が変わったときは医療機関への受診を勧める姿勢は大切です。',
+      },
+      {
+        id: 'h_age',
+        label: '年齢による体の変化が、おもな原因',
+        description: '加齢に伴う変化を中心に考える見立て。',
+        verdict: 'unsupported',
+        feedback:
+          '34歳で、経過も作業の忙しさと強く結びついています。年齢を主な原因とするには根拠が足りません。',
+      },
+    ],
+  },
 };

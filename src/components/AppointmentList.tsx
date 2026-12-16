@@ -5,6 +5,7 @@ const STATUS_LABEL: Record<AppointmentStatus, string> = {
   waiting: '来院予定',
   inInterview: '問診中',
   interviewed: '問診済み',
+  analyzed: '分析済み',
 };
 
 export function AppointmentList({ appointments }: { appointments: Appointment[] }) {

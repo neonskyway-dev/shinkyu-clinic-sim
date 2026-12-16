@@ -67,6 +67,26 @@ export interface PatientAppearance {
   glasses?: boolean;
 }
 
+/** 見立て（仮説）の選択肢。内容はゲーム用の架空の整理で、実際の診断ではない。 */
+export interface Hypothesis {
+  id: string;
+  label: string;
+  description: string;
+  /** best＝最も妥当 / plausible＝一因として妥当 / unsupported＝根拠が乏しい */
+  verdict: 'best' | 'plausible' | 'unsupported';
+  /** 選んだときに表示する講評 */
+  feedback: string;
+}
+
+/** 症例の分析（所見の選択と見立て）に使うデータ。 */
+export interface CaseAnalysisData {
+  /** 選べる所見の最大数 */
+  maxFindings: number;
+  /** 見立ての根拠として重要な所見（patient.facts の id） */
+  keyFindings: string[];
+  hypotheses: Hypothesis[];
+}
+
 export interface Patient {
   id: string;
   name: string;
@@ -95,4 +115,5 @@ export interface Patient {
    * これがすべて判明すると「問診を終える」が押せる。
    */
   requiredFacts: string[];
+  analysis: CaseAnalysisData;
 }

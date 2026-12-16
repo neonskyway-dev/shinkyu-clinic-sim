@@ -15,15 +15,24 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
   const { clinic, appointments } = state;
   const rank = getRank(clinic.rankLevel);
 
-  // 問診中の患者を優先し、なければ次の来院予定の患者
+  // 対応が途中の患者を優先し、なければ次の来院予定の患者
   const next =
+    appointments.find((a) => a.status === 'interviewed') ??
     appointments.find((a) => a.status === 'inInterview') ??
     appointments.find((a) => a.status === 'waiting');
   const nextPatient = next && getPatient(next.patientId);
-  const remaining = appointments.filter((a) => a.status !== 'interviewed').length;
+  // Phase 2 で施術・会計を実装したら、「終了」の条件をそちらに移す
+  const remaining = appointments.filter((a) => a.status !== 'analyzed').length;
+
+  const ctaLabel =
+    next?.status === 'interviewed' ? '症例を分析する' : next?.status === 'inInterview' ? '診察を再開する' : '患者を診察する';
 
   const startConsultation = () => {
     if (!next) return;
+    if (next.status === 'interviewed') {
+      navigate({ name: 'analysis', appointmentId: next.id });
+      return;
+    }
     dispatch({ type: 'startInterview', appointmentId: next.id });
     navigate({ name: 'interview', appointmentId: next.id });
   };
@@ -77,7 +86,7 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
             onClick={startConsultation}
             disabled={!next}
           >
-            {next?.status === 'inInterview' ? '診察を再開する' : '患者を診察する'}
+            {ctaLabel}
           </button>
           <p className="home__cta-note muted">
             {nextPatient ? `${next!.time}　${nextPatient.name} 様` : '次の患者はいません'}

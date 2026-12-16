@@ -1,4 +1,4 @@
-# 鍼灸院経営シミュレーター（Phase 1）
+# 鍼灸院経営シミュレーター
 
 ブラウザで動く鍼灸院経営シミュレーション。Vite + React + TypeScript。
 
@@ -35,9 +35,14 @@ src/
 
 質問の `requiresFacts` に情報 id を書くと、その情報が判明したときに質問が現れる。
 
-## Phase 2 以降の拡張ポイント
+## 症例の分析
+
+患者データの `analysis` に、重要な所見（`keyFindings`）と見立ての選択肢（`hypotheses`）を書く。
+評価ルールは `src/game/analysis.ts`。内容はゲーム用の架空のもので、実際の診断や施術を指導するものではない。
+
+## 今後の拡張ポイント
 
 - 画面：`src/screens/types.ts` の `Screen` と `App.tsx` の switch に追加
 - 操作：`src/state/reducer.ts` の `GameAction` に追加（施術・会計・日の進行など）
 - 数値：`src/game/rules.ts`（施設ランク表・初期資金）
-- 保存形式の変更：`SAVE_VERSION` を上げ、`storage.ts` の `parseSave` に移行処理を追加
+- 保存形式の変更：`SAVE_VERSION` を上げ、`storage.ts` の `parseSave` に移行処理を追加（v1→v2 の例あり）

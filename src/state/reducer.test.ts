@@ -46,7 +46,39 @@ describe('gameReducer', () => {
   });
 });
 
+describe('症例の分析', () => {
+  const done = () => gameReducer(playThrough(), { type: 'completeInterview', appointmentId: appt });
+  const submit = (s: ReturnType<typeof done>, findingIds: string[], hypothesisId = 'h_posture') =>
+    gameReducer(s, { type: 'completeAnalysis', appointmentId: appt, findingIds, hypothesisId });
+
+  it('問診が終わっていないと分析できない', () => {
+    const s = submit(playThrough(), ['f_onset']);
+    expect(s.analyses[appt]).toBeUndefined();
+  });
+
+  it('分析を確定すると保存され、状態が analyzed になる', () => {
+    const s = submit(done(), ['f_onset', 'f_pattern']);
+    expect(s.analyses[appt]).toEqual({ patientId: 'sato-misaki', findingIds: ['f_onset', 'f_pattern'], hypothesisId: 'h_posture' });
+    expect(s.appointments[0].status).toBe('analyzed');
+  });
+
+  it('確定後のやり直しや不正な入力は受け付けない', () => {
+    const s = submit(done(), ['f_onset']);
+    expect(submit(s, ['f_pattern'], 'h_stress').analyses[appt].hypothesisId).toBe('h_posture');
+    expect(submit(done(), ['f_desk']).analyses[appt]).toBeUndefined(); // 未聴取
+  });
+});
+
 describe('保存データ', () => {
+  it('v1 の保存データは分析欄を足して引き継ぐ', () => {
+    const { analyses: _omit, ...rest } = playThrough();
+    void _omit;
+    const migrated = parseSave(JSON.stringify({ ...rest, version: 1 }));
+    expect(migrated?.version).toBe(2);
+    expect(migrated?.analyses).toEqual({});
+    expect(migrated?.clinic.name).toBe('ひなた鍼灸院');
+  });
+
   it('保存して読み込むと同じ状態に戻る', () => {
     const s = playThrough();
     expect(parseSave(JSON.stringify(s))).toEqual(s);

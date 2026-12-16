@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AnalysisScreen } from './screens/AnalysisScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { InterviewScreen } from './screens/InterviewScreen';
 import { InterviewSummaryScreen } from './screens/InterviewSummaryScreen';
@@ -27,6 +28,8 @@ export function App() {
       return <HomeScreen navigate={navigate} />;
     case 'interview':
       return <InterviewScreen appointmentId={screen.appointmentId} navigate={navigate} />;
+    case 'analysis':
+      return <AnalysisScreen appointmentId={screen.appointmentId} navigate={navigate} />;
     case 'interviewSummary':
       return <InterviewSummaryScreen appointmentId={screen.appointmentId} navigate={navigate} />;
   }
