@@ -1,0 +1,977 @@
+/* ===== デザイントークン：白・ベージュ・木目 ===== */
+:root {
+  --bg: #f6f2ea;
+  --surface: #fffdf9;
+  --surface-sunk: #f9f5ee;
+  --line: #e7dfd2;
+  --line-strong: #d6c9b5;
+  --text: #2e2924;
+  --text-sub: #5f564c;
+  --muted: #8a7f72;
+  --wood: #9c7650;
+  --wood-dark: #6a4e35;
+  --wood-light: #c9ab86;
+  --sage: #627d69;
+  --sage-soft: #e7eee6;
+  --amber-soft: #f6ecd9;
+  --focus: #b48a5c;
+
+  --font-sans: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  --font-serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'YuMincho', serif;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(60, 45, 30, 0.04), 0 4px 16px rgba(60, 45, 30, 0.05);
+  --space: clamp(16px, 4vw, 28px);
+  --max: 1120px;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ===== ヘッダー（木目の帯） ===== */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-header::after {
+  content: '';
+  display: block;
+  height: 4px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 9px),
+    linear-gradient(90deg, var(--wood-light), var(--wood) 40%, var(--wood-light) 75%, var(--wood));
+}
+
+.app-header__inner {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 10px var(--space);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.app-header__mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--wood-light);
+  color: var(--wood-dark);
+  font-family: var(--font-serif);
+  font-size: 17px;
+}
+
+.app-header__title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  margin-left: auto;
+  text-align: right;
+}
+
+.app-header__mark + .app-header__title {
+  margin-left: 0;
+  text-align: left;
+}
+
+.app-header__name {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.app-header__day {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ===== レイアウト ===== */
+.page {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: calc(var(--space) * 1.25) var(--space) calc(var(--space) * 2.5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: clamp(18px, 3.5vw, 28px);
+}
+
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.panel__title {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--wood-dark);
+  padding-left: 12px;
+  border-left: 3px solid var(--wood-light);
+  line-height: 1.4;
+  margin-bottom: 16px;
+}
+
+.panel__head .panel__title {
+  margin-bottom: 0;
+}
+
+/* ===== ボタン ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  letter-spacing: 0.08em;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-sunk);
+  border-color: var(--wood-light);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.btn--primary {
+  background: var(--wood-dark);
+  border-color: var(--wood-dark);
+  color: #fffaf2;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: #5a412c;
+  border-color: #5a412c;
+}
+
+.btn--primary:disabled {
+  background: #b9aa98;
+  border-color: #b9aa98;
+  opacity: 1;
+}
+
+.btn--large {
+  min-height: 56px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.btn--small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+.btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-sub);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ===== 開業（初回設定） ===== */
+.setup {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: var(--space);
+  background:
+    linear-gradient(180deg, transparent 70%, rgba(201, 171, 134, 0.14)),
+    var(--bg);
+}
+
+.setup__card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--wood);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: clamp(28px, 6vw, 44px);
+}
+
+.setup__eyebrow,
+.home__eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--wood);
+}
+
+.setup__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 4.5vw, 1.6rem);
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 8px 0 12px;
+  letter-spacing: 0.06em;
+}
+
+.setup__lead {
+  color: var(--text-sub);
+  margin-bottom: 28px;
+}
+
+.setup__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.setup__hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  font: inherit;
+  font-size: 16px; /* iOS のズーム防止 */
+  color: var(--text);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--wood);
+  box-shadow: 0 0 0 3px rgba(156, 118, 80, 0.15);
+}
+
+/* ===== ホーム ===== */
+.home__hero {
+  padding: 8px 0 4px;
+}
+
+.home__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 5vw, 2.1rem);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  margin: 4px 0 6px;
+}
+
+.home__lead {
+  color: var(--text-sub);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+@media (min-width: 760px) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-card dd {
+  margin: 0;
+}
+
+.stat-card__label {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.stat-card__value {
+  font-size: clamp(1.15rem, 4vw, 1.45rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.stat-card__value small {
+  font-size: 0.75em;
+  font-weight: 400;
+}
+
+.stat-card__note {
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+.review {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.review--empty {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.review__stars {
+  color: var(--wood);
+  letter-spacing: 0.05em;
+}
+
+.review__stars--off {
+  color: var(--line-strong);
+}
+
+.appointment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.appointment {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.appointment:first-child {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.appointment__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--wood-dark);
+}
+
+.appointment__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.appointment__name {
+  font-weight: 600;
+}
+
+.appointment__meta {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.appointment--interviewed .appointment__name,
+.appointment--interviewed .appointment__time {
+  color: var(--muted);
+}
+
+.tag {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.tag--waiting {
+  background: var(--amber-soft);
+  color: var(--wood-dark);
+}
+
+.tag--inInterview {
+  background: var(--sage-soft);
+  color: var(--sage);
+  border-color: #c9d7c8;
+}
+
+.tag--interviewed {
+  background: var(--surface-sunk);
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+.home__cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+  width: 100%;
+  margin: 8px auto 0;
+}
+
+.page-footer {
+  margin-top: var(--space);
+  padding-top: var(--space);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.disclaimer {
+  max-width: 640px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ===== 問診 ===== */
+.interview__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.interview__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem, 4.5vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+
+.progress__label {
+  font-size: 12px;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress__bar span {
+  display: block;
+  height: 100%;
+  background: var(--sage);
+  transition: width 0.3s ease;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  position: sticky;
+  top: 61px;
+  z-index: 5;
+}
+
+.tabs__tab {
+  flex: 1;
+  position: relative;
+  min-height: 40px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-sub);
+  cursor: pointer;
+  letter-spacing: 0.1em;
+}
+
+.tabs__tab.is-active {
+  background: var(--surface);
+  color: var(--wood-dark);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(60, 45, 30, 0.1);
+}
+
+.tabs__dot {
+  position: absolute;
+  top: 8px;
+  margin-left: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.interview__layout {
+  display: grid;
+  gap: var(--space);
+}
+
+.interview__main,
+.interview__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  min-width: 0;
+}
+
+/* スマートフォン：タブで切り替え */
+.pane {
+  display: none;
+}
+
+.pane.is-active {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+/* PC：会話と問診票・受付票を並べて表示 */
+@media (min-width: 960px) {
+  .tabs {
+    display: none;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space);
+  }
+
+  .interview__layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+    align-items: start;
+  }
+
+}
+
+.interview__talk {
+  padding: 0;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(18px, 3.5vw, 28px);
+  max-height: min(58vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.utterance {
+  display: flex;
+  gap: 12px;
+  max-width: 92%;
+}
+
+.utterance--doctor {
+  align-self: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.utterance__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.utterance__speaker {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+}
+
+.bubble {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  line-height: 1.8;
+}
+
+.bubble--patient {
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-top-left-radius: 2px;
+}
+
+.bubble--patient p + p {
+  margin-top: 6px;
+}
+
+.bubble--doctor {
+  background: var(--sage-soft);
+  border: 1px solid #d3dfd2;
+  border-top-right-radius: 2px;
+}
+
+.manner {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fact-notes {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fact-notes li {
+  font-size: 12px;
+  color: var(--sage);
+  background: #fff;
+  border: 1px solid #d3dfd2;
+  border-radius: 999px;
+  padding: 1px 10px;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #efe4d3, #dfcdb3);
+  color: var(--wood-dark);
+  font-family: var(--font-serif);
+  font-weight: 600;
+}
+
+.avatar--md {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+
+.avatar--lg {
+  width: 56px;
+  height: 56px;
+  font-size: 22px;
+}
+
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  line-height: 1.6;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.question:hover {
+  border-color: var(--wood);
+  background: var(--surface-sunk);
+}
+
+.question::before {
+  content: '問';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--amber-soft);
+  color: var(--wood-dark);
+  font-family: var(--font-serif);
+  font-size: 13px;
+}
+
+.question__text {
+  flex: 1;
+}
+
+.question__new {
+  flex: none;
+  font-size: 11px;
+  color: var(--sage);
+  border: 1px solid #c9d7c8;
+  border-radius: 999px;
+  padding: 0 8px;
+}
+
+.question-list__empty {
+  padding: 8px 0;
+}
+
+.interview__finish {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.interview__finish-note {
+  text-align: center;
+}
+
+/* 受付票 */
+.patient-profile__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.patient-profile__kana {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.patient-profile__name {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.patient-profile__basic {
+  font-size: 0.8125rem;
+  color: var(--text-sub);
+}
+
+.field-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.field-list > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.field-list dt,
+.chart__row dt {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+
+.field-list dd,
+.chart__row dd {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* 問診票（罫線入りの書式） */
+.chart__list {
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.chart__row {
+  display: grid;
+  grid-template-columns: 8.5em 1fr;
+  border-top: 1px solid var(--line);
+}
+
+.chart__row:first-child {
+  border-top: none;
+}
+
+.chart__row dt {
+  padding: 10px 12px;
+  background: var(--surface-sunk);
+  border-right: 1px solid var(--line);
+  color: var(--text-sub);
+  line-height: 1.6;
+}
+
+.chart__row dd {
+  padding: 10px 12px;
+  line-height: 1.7;
+}
+
+.chart__row dd ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.chart__row dd li.is-new {
+  background: linear-gradient(transparent 60%, rgba(98, 125, 105, 0.18) 60%);
+}
+
+.chart__blank {
+  color: var(--line-strong);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 420px) {
+  .chart__row {
+    grid-template-columns: 1fr;
+  }
+
+  .chart__row dt {
+    border-right: none;
+    padding-bottom: 4px;
+  }
+}
+
+/* ===== 問診完了 ===== */
+.summary__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary__farewell {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.summary__next p {
+  margin-bottom: 14px;
+}
+
+.summary__result {
+  font-size: 0.9rem;
+  color: var(--sage);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

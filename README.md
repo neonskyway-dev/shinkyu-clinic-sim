@@ -1,0 +1,43 @@
+# 鍼灸院経営シミュレーター（Phase 1）
+
+ブラウザで動く鍼灸院経営シミュレーション。Vite + React + TypeScript。
+
+```bash
+npm install
+npm run dev        # 開発サーバー（スマホ実機確認は npm run dev -- --host）
+npm test           # 患者データの整合性・ゲームロジックのテスト
+npm run build      # 型チェック＋本番ビルド
+```
+
+> 本作はフィクションです。実際の医療行為を指導する機能は実装しません。
+
+## 構成
+
+```
+src/
+  types/       型定義（patient.ts＝患者・問診、game.ts＝保存される状態）
+  data/        ゲームデータ（画面コードから分離）
+    patients/  患者1人＝1ファイル。index.ts の PATIENTS に登録
+    schedule.ts  予約表
+  game/        画面に依存しないルール（interview.ts＝問診、rules.ts＝数値・ランク）
+  state/       状態管理（reducer.ts）と保存（storage.ts＝localStorage）
+  screens/     画面（Setup / Home / Interview / InterviewSummary）
+  components/  再利用部品
+  styles/      デザイントークンとスタイル
+```
+
+## 患者の追加方法
+
+1. `src/data/patients/sato-misaki.ts` を複製して内容を書き換える
+2. `src/data/patients/index.ts` の `PATIENTS` に追加
+3. `src/data/schedule.ts` に予約を追加
+4. `npm test` で整合性を確認（存在しない情報idの参照、到達できない質問などを検出）
+
+質問の `requiresFacts` に情報 id を書くと、その情報が判明したときに質問が現れる。
+
+## Phase 2 以降の拡張ポイント
+
+- 画面：`src/screens/types.ts` の `Screen` と `App.tsx` の switch に追加
+- 操作：`src/state/reducer.ts` の `GameAction` に追加（施術・会計・日の進行など）
+- 数値：`src/game/rules.ts`（施設ランク表・初期資金）
+- 保存形式の変更：`SAVE_VERSION` を上げ、`storage.ts` の `parseSave` に移行処理を追加

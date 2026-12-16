@@ -1,0 +1,92 @@
+import { AppHeader } from '../components/AppHeader';
+import { AppointmentList } from '../components/AppointmentList';
+import { Disclaimer } from '../components/Disclaimer';
+import { ReviewStars } from '../components/ReviewStars';
+import { StatCard } from '../components/StatCard';
+import { getPatient } from '../data/patients';
+import { formatMoney } from '../game/format';
+import { getRank } from '../game/rules';
+import { useGame } from '../state/GameContext';
+import type { Navigate } from './types';
+
+export function HomeScreen({ navigate }: { navigate: Navigate }) {
+  const { state, dispatch } = useGame();
+  const { clinic, appointments } = state;
+  const rank = getRank(clinic.rankLevel);
+
+  // 問診中の患者を優先し、なければ次の来院予定の患者
+  const next =
+    appointments.find((a) => a.status === 'inInterview') ??
+    appointments.find((a) => a.status === 'waiting');
+  const nextPatient = next && getPatient(next.patientId);
+  const remaining = appointments.filter((a) => a.status !== 'interviewed').length;
+
+  const startConsultation = () => {
+    if (!next) return;
+    dispatch({ type: 'startInterview', appointmentId: next.id });
+    navigate({ name: 'interview', appointmentId: next.id });
+  };
+
+  const reset = () => {
+    if (window.confirm('保存データを削除して、最初からやり直しますか？この操作は取り消せません。')) {
+      dispatch({ type: 'resetGame' });
+    }
+  };
+
+  return (
+    <>
+      <AppHeader clinicName={clinic.name} day={state.day} />
+      <main className="page home">
+        <section className="home__hero">
+          <p className="home__eyebrow">本日の診療</p>
+          <h1 className="home__title">{clinic.name}</h1>
+          <p className="home__lead">
+            {remaining > 0
+              ? `本日の予約は残り ${remaining} 名です。`
+              : '本日の予約はすべて終了しました。おつかれさまでした。'}
+          </p>
+        </section>
+
+        <dl className="stats">
+          <StatCard label="所持金" value={formatMoney(clinic.money)} />
+          <StatCard label="来院患者数" value={<>{clinic.totalPatients}<small> 名</small></>} note="累計" />
+          <StatCard label="施設ランク" value={<>Lv.{rank.level}</>} note={rank.label} />
+          <StatCard
+            label="口コミ評価"
+            value={<ReviewStars average={clinic.review.average} count={clinic.review.count} />}
+            note={clinic.review.count > 0 ? `${clinic.review.count} 件` : 'まだ口コミはありません'}
+          />
+        </dl>
+
+        <section className="panel" aria-labelledby="schedule-title">
+          <div className="panel__head">
+            <h2 id="schedule-title" className="panel__title">本日の予約</h2>
+            <span className="muted">{appointments.length} 件</span>
+          </div>
+          <AppointmentList appointments={appointments} />
+        </section>
+
+        <div className="home__cta">
+          <button
+            type="button"
+            className="btn btn--primary btn--large btn--block"
+            onClick={startConsultation}
+            disabled={!next}
+          >
+            {next?.status === 'inInterview' ? '診察を再開する' : '患者を診察する'}
+          </button>
+          <p className="home__cta-note muted">
+            {nextPatient ? `${next!.time}　${nextPatient.name} 様` : '次の患者はいません'}
+          </p>
+        </div>
+
+        <footer className="page-footer">
+          <Disclaimer />
+          <button type="button" className="link-button" onClick={reset}>
+            データを削除して最初から
+          </button>
+        </footer>
+      </main>
+    </>
+  );
+}

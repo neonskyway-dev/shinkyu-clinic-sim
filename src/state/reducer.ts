@@ -1,0 +1,97 @@
+import { INITIAL_APPOINTMENTS } from '../data/schedule';
+import { getPatient } from '../data/patients';
+import { canAsk, canCompleteInterview } from '../game/interview';
+import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, INITIAL_MONEY } from '../game/rules';
+import { SAVE_VERSION, type GameState } from '../types/game';
+
+export type GameAction =
+  | { type: 'openClinic'; name: string }
+  | { type: 'startInterview'; appointmentId: string }
+  | { type: 'askQuestion'; appointmentId: string; questionId: string }
+  | { type: 'completeInterview'; appointmentId: string }
+  | { type: 'resetGame' };
+// Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
+
+export function createInitialState(): GameState {
+  return {
+    version: SAVE_VERSION,
+    initialized: false,
+    day: 1,
+    clinic: {
+      name: DEFAULT_CLINIC_NAME,
+      money: INITIAL_MONEY,
+      totalPatients: 0,
+      rankLevel: 1,
+      review: { average: 0, count: 0 },
+    },
+    appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, status: 'waiting' })),
+    interviews: {},
+  };
+}
+
+export function normalizeClinicName(raw: string): string {
+  const name = raw.trim().slice(0, CLINIC_NAME_MAX_LENGTH);
+  return name || DEFAULT_CLINIC_NAME;
+}
+
+export function gameReducer(state: GameState, action: GameAction): GameState {
+  switch (action.type) {
+    case 'openClinic':
+      return { ...state, initialized: true, clinic: { ...state.clinic, name: normalizeClinicName(action.name) } };
+
+    case 'startInterview': {
+      const appt = state.appointments.find((a) => a.id === action.appointmentId);
+      if (!appt || appt.status === 'interviewed' || !getPatient(appt.patientId)) return state;
+      return {
+        ...state,
+        appointments: state.appointments.map((a) =>
+          a.id === appt.id ? { ...a, status: 'inInterview' } : a,
+        ),
+        interviews: {
+          ...state.interviews,
+          [appt.id]: state.interviews[appt.id] ?? {
+            patientId: appt.patientId,
+            askedQuestionIds: [],
+            completed: false,
+          },
+        },
+      };
+    }
+
+    case 'askQuestion': {
+      const record = state.interviews[action.appointmentId];
+      const patient = record && getPatient(record.patientId);
+      if (!record || !patient || record.completed) return state;
+      if (!canAsk(patient, record.askedQuestionIds, action.questionId)) return state;
+      return {
+        ...state,
+        interviews: {
+          ...state.interviews,
+          [action.appointmentId]: {
+            ...record,
+            askedQuestionIds: [...record.askedQuestionIds, action.questionId],
+          },
+        },
+      };
+    }
+
+    case 'completeInterview': {
+      const record = state.interviews[action.appointmentId];
+      const patient = record && getPatient(record.patientId);
+      if (!record || !patient || record.completed) return state;
+      if (!canCompleteInterview(patient, record.askedQuestionIds)) return state;
+      // Phase 1 では来院患者数のみ加算。料金・口コミは Phase 2（施術・経営）で扱う。
+      return {
+        ...state,
+        clinic: { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 },
+        appointments: state.appointments.map((a) =>
+          a.id === action.appointmentId ? { ...a, status: 'interviewed' } : a,
+        ),
+        interviews: { ...state.interviews, [action.appointmentId]: { ...record, completed: true } },
+      };
+    }
+
+    case 'resetGame':
+      return createInitialState();
+  }
+}
