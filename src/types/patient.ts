@@ -111,6 +111,8 @@ export interface TreatmentData {
   reactions: Record<SatisfactionTier, Utterance[]>;
   /** 満足度の段階ごとの、今後の方針メモ */
   followUp: Record<SatisfactionTier, string>;
+  /** 満足度の段階ごとの、患者が残す口コミの文面 */
+  reviews: Record<SatisfactionTier, string>;
 }
 
 export interface Patient {

@@ -25,7 +25,7 @@ export function SettlementCard({ patient, record }: { patient: Patient; record: 
           <dt>投稿された口コミ（{reviewerLabel(patient)}）</dt>
           <dd>
             <ReviewStars average={record.reviewStars} count={1} />
-            <p className="settle__comment">「{reviewComment(record.reviewStars)}」</p>
+            <p className="settle__comment">「{reviewComment(patient, record.satisfaction)}」</p>
           </dd>
         </div>
       </dl>

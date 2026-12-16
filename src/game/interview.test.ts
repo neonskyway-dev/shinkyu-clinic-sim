@@ -8,6 +8,7 @@ import {
   buildTranscript,
   canCompleteInterview,
   getAvailableQuestions,
+  getRevealedFactIds,
   validatePatient,
 } from './interview';
 
@@ -20,6 +21,30 @@ describe('患者データ', () => {
 
   it('予約表の患者がすべて登録されている', () => {
     for (const a of INITIAL_APPOINTMENTS) expect(getPatient(a.patientId)).toBeDefined();
+  });
+});
+
+describe('患者データの品質', () => {
+  it.each(PATIENTS.map((p) => [p.id, p] as const))('%s：全質問で重要な所見がすべて聞き出せる', (_id, p) => {
+    const all = p.questions.map((q) => q.id);
+    const revealed = getRevealedFactIds(p, all);
+    for (const id of p.analysis.keyFindings) expect(revealed.has(id)).toBe(true);
+  });
+
+  it.each(PATIENTS.map((p) => [p.id, p] as const))('%s：根拠の乏しい見立てが含まれ、最良の見立ては1つだけ', (_id, p) => {
+    const v = p.analysis.hypotheses.map((h) => h.verdict);
+    expect(v.filter((x) => x === 'best')).toHaveLength(1);
+    expect(v).toContain('unsupported');
+  });
+
+  it.each(PATIENTS.map((p) => [p.id, p] as const))('%s：安全面（受診の相談）の助言か方針が含まれる', (_id, p) => {
+    const text = [...p.treatment.advices, ...p.treatment.plans].map((o) => o.label).join('／');
+    expect(text).toMatch(/医療機関|整形外科|婦人科|受診/);
+  });
+
+  it('患者の id・名前が重複していない', () => {
+    expect(new Set(PATIENTS.map((p) => p.id)).size).toBe(PATIENTS.length);
+    expect(new Set(PATIENTS.map((p) => p.name)).size).toBe(PATIENTS.length);
   });
 });
 

@@ -2,6 +2,7 @@
 import type { ClinicState } from '../types/game';
 import type { Patient } from '../types/patient';
 import { FACILITY_RANKS, FEE_PER_PATIENT } from './rules';
+import { tierOf } from './treatment';
 
 /** 満足度（0〜100）を口コミの星（1.0〜5.0）に変換する。 */
 export function starsFromSatisfaction(satisfaction: number): number {
@@ -45,12 +46,9 @@ export function settleTreatment(clinic: ClinicState, satisfaction: number): Sett
   return { clinic: next, revenue: FEE_PER_PATIENT, reviewStars, rankBefore: clinic.rankLevel, rankAfter: next.rankLevel };
 }
 
-/** 口コミの文面（星の段階ごと）。 */
-export function reviewComment(stars: number): string {
-  if (stars >= 4.5) return '丁寧に話を聞いてもらえて、安心して通えそうです。体も軽くなりました。';
-  if (stars >= 3.5) return '感じのよい院でした。もう少し様子を見て、また伺うかもしれません。';
-  if (stars >= 2.5) return '悪くはありませんでしたが、説明がもう少しほしかったです。';
-  return '期待していた内容とは少し違いました。';
+/** 口コミの文面。患者データに、満足度の段階ごとの文面を持たせている。 */
+export function reviewComment(patient: Pick<Patient, 'treatment'>, satisfaction: number): string {
+  return patient.treatment.reviews[tierOf(satisfaction)];
 }
 
 /** 口コミの投稿者名（例：70代男性）。個人名は出さない。 */

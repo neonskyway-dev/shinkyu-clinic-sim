@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getPatient } from '../data/patients';
 import { computeRankLevel, reviewComment, reviewerLabel, settleTreatment, starsFromSatisfaction } from './economy';
 import { FEE_PER_PATIENT } from './rules';
 import { createInitialState } from '../state/reducer';
@@ -31,8 +32,10 @@ describe('経営ルール', () => {
   });
 
   it('口コミの文面と投稿者名', () => {
-    expect(reviewComment(5)).toContain('安心');
-    expect(reviewComment(1)).toContain('期待');
+    const sato = getPatient('sato-misaki')!;
+    expect(reviewComment(sato, 100)).toBe(sato.treatment.reviews.high);
+    expect(reviewComment(sato, 60)).toBe(sato.treatment.reviews.mid);
+    expect(reviewComment(sato, 10)).toBe(sato.treatment.reviews.low);
     expect(reviewerLabel({ age: 72, gender: '男性' })).toBe('70代男性');
     expect(reviewerLabel({ age: 34, gender: '女性' })).toBe('30代女性');
   });

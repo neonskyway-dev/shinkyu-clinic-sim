@@ -87,6 +87,7 @@ export function validateTreatment(patient: Patient): string[] {
     if (list.length < 2) errors.push(`${patient.id}: treatment.${name} は 2 件以上必要`);
     if (new Set(list.map((o) => o.id)).size !== list.length) errors.push(`${patient.id}: treatment.${name} の id が重複`);
   }
+  if (!t.reviews.high || !t.reviews.mid || !t.reviews.low) errors.push(`${patient.id}: reviews が不足`);
   if (t.maxAdvice < 1 || t.maxAdvice > t.advices.length) errors.push(`${patient.id}: maxAdvice が不正`);
   const top = (list: TreatmentOption[], n: number) =>
     [...list].map((o) => o.points).sort((a, b) => b - a).slice(0, n).reduce((a, b) => a + b, 0);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLINIC_NAME } from '../game/rules';
+import { getPatient } from '../data/patients';
+import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { FEE_PER_PATIENT } from '../game/rules';
 import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
@@ -97,12 +99,13 @@ describe('施術', () => {
 });
 
 describe('複数の患者', () => {
-  it('予約表は時刻順で、2人とも待機中から始まる', () => {
+  it('予約表は時刻順で、全員が待機中から始まる', () => {
     const s = createInitialState();
-    expect(s.appointments.map((a) => [a.id, a.patientId, a.status])).toEqual([
-      ['d1-1', 'sato-misaki', 'waiting'],
-      ['d1-2', 'tanaka-yoshio', 'waiting'],
-    ]);
+    expect(s.appointments.length).toBe(INITIAL_APPOINTMENTS.length);
+    expect(s.appointments.every((a) => a.status === 'waiting')).toBe(true);
+    const times = s.appointments.map((a) => a.time);
+    expect(times).toEqual([...times].sort());
+    expect(s.appointments.slice(0, 2).map((a) => a.patientId)).toEqual(['sato-misaki', 'tanaka-yoshio']);
   });
 
   it('患者ごとに問診・分析が独立して記録される', () => {
@@ -112,18 +115,50 @@ describe('複数の患者', () => {
     }
     s = gameReducer(s, { type: 'completeInterview', appointmentId: 'd1-2' });
     expect(s.interviews['d1-1']).toBeUndefined();
-    expect(s.appointments.map((a) => a.status)).toEqual(['waiting', 'interviewed']);
+    expect(s.appointments.map((a) => a.status).slice(0, 3)).toEqual(['waiting', 'interviewed', 'waiting']);
     expect(s.clinic.totalPatients).toBe(1);
   });
 
   it('既存の保存データに、後から増えた予約だけを足す', () => {
     const old = { ...playThrough(), appointments: playThrough().appointments.filter((a) => a.id === 'd1-1') };
     const merged = withSchedule(old);
-    expect(merged.appointments.map((a) => a.id)).toEqual(['d1-1', 'd1-2']);
+    expect(merged.appointments.map((a) => a.id)).toEqual(INITIAL_APPOINTMENTS.map((a) => a.id));
     expect(merged.appointments[0].status).toBe('inInterview'); // 既存の進行は変えない
     expect(withSchedule(merged)).toBe(merged); // 追加済みなら何もしない
   });
 });
+
+/** 患者データだけから「最良／最悪の選択」を自動で選び、全員を最後まで進める。 */
+function playAll(mode: 'best' | 'worst') {
+  let s = gameReducer(createInitialState(), { type: 'openClinic', name: 'テスト院' });
+  for (const a of s.appointments) {
+    const p = getPatient(a.patientId)!;
+    const pick = (list: { id: string; points: number }[], n = 1) =>
+      [...list].sort((x, y) => (mode === 'best' ? y.points - x.points : x.points - y.points)).slice(0, n).map((o) => o.id);
+    s = gameReducer(s, { type: 'startInterview', appointmentId: a.id });
+    // 出現条件があるため、全質問を何周か試して、聞けるものをすべて聞く
+    for (let i = 0; i < p.questions.length; i++) {
+      for (const q of p.questions) s = gameReducer(s, { type: 'askQuestion', appointmentId: a.id, questionId: q.id });
+    }
+    s = gameReducer(s, { type: 'completeInterview', appointmentId: a.id });
+    const best = p.analysis.hypotheses.find((h) => h.verdict === 'best')!;
+    const bad = p.analysis.hypotheses.find((h) => h.verdict === 'unsupported')!;
+    s = gameReducer(s, {
+      type: 'completeAnalysis',
+      appointmentId: a.id,
+      findingIds: mode === 'best' ? p.analysis.keyFindings.slice(0, p.analysis.maxFindings) : [p.facts[0].id],
+      hypothesisId: mode === 'best' ? best.id : bad.id,
+    });
+    s = gameReducer(s, {
+      type: 'completeTreatment',
+      appointmentId: a.id,
+      planId: pick(p.treatment.plans)[0],
+      communicationId: pick(p.treatment.communications)[0],
+      adviceIds: pick(p.treatment.advices, mode === 'best' ? p.treatment.maxAdvice : 1),
+    });
+  }
+  return s;
+}
 
 /** 2人目（d1-2）まで、問診から施術までを最良の選択で進める。 */
 function treatBoth(good = true) {
@@ -178,6 +213,26 @@ describe('経営', () => {
     const s = treatBoth();
     const again = gameReducer(s, { type: 'completeTreatment', appointmentId: 'd1-1', planId: 'p_balance', communicationId: 'c_polite', adviceIds: ['a_break'] });
     expect(again.clinic.money).toBe(s.clinic.money);
+  });
+});
+
+describe('全患者の通しプレイ', () => {
+  it('最良の選択なら、全員が「とても満足」で、満点の口コミ・最高ランクになる', () => {
+    const s = playAll('best');
+    const n = s.appointments.length;
+    expect(Object.keys(s.treatments)).toHaveLength(n);
+    expect(Object.values(s.treatments).every((t) => t.satisfaction === 100 && t.reviewStars === 5)).toBe(true);
+    expect(s.appointments.every((a) => a.status === 'treated')).toBe(true);
+    expect(s.clinic.money).toBe(createInitialState().clinic.money + FEE_PER_PATIENT * n);
+    expect(s.clinic.totalPatients).toBe(n);
+    expect(s.clinic.rankLevel).toBe(3);
+  });
+
+  it('最悪の選択なら、全員が低評価で、ランクは上がらない', () => {
+    const s = playAll('worst');
+    expect(Object.values(s.treatments).every((t) => t.satisfaction < 55)).toBe(true);
+    expect(s.clinic.rankLevel).toBe(1);
+    expect(s.clinic.review.average).toBeLessThan(2.5);
   });
 });
 
