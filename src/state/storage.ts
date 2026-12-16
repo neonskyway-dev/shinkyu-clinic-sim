@@ -1,7 +1,11 @@
 /**
  * 保存処理。保存先を変える（例：サーバー保存）場合はこのファイルだけを差し替える。
  */
-import { SAVE_VERSION, type GameState } from '../types/game';
+import { getPatient } from '../data/patients';
+import { evaluateAnalysis } from '../game/analysis';
+import { settleTreatment } from '../game/economy';
+import { evaluateTreatment } from '../game/treatment';
+import { SAVE_VERSION, type ClinicState, type GameState, type TreatmentRecord } from '../types/game';
 
 export const STORAGE_KEY = 'shinkyu-sim:save';
 
@@ -31,6 +35,36 @@ function isGameState(value: unknown): value is GameState {
   );
 }
 
+/** v3 の施術済みデータにも、診療報酬・口コミ・ランクを順に反映する。 */
+function migrateV3toV4(old: GameState): GameState {
+  let clinic: ClinicState = old.clinic;
+  const treatments: Record<string, TreatmentRecord> = {};
+  for (const appt of old.appointments) {
+    const t = old.treatments?.[appt.id] as Partial<TreatmentRecord> | undefined;
+    const rec = old.interviews?.[appt.id];
+    const an = old.analyses?.[appt.id];
+    const patient = rec && getPatient(rec.patientId);
+    if (!t || !patient || !an || !t.planId || !t.communicationId || !t.adviceIds) continue;
+    const rating = evaluateAnalysis(patient, rec.askedQuestionIds, an.findingIds, an.hypothesisId)?.rating;
+    const result = rating && evaluateTreatment(patient, rating, { planId: t.planId, communicationId: t.communicationId, adviceIds: t.adviceIds });
+    if (!result) continue;
+    const settled = settleTreatment(clinic, result.satisfaction);
+    clinic = settled.clinic;
+    treatments[appt.id] = {
+      patientId: patient.id,
+      planId: t.planId,
+      communicationId: t.communicationId,
+      adviceIds: t.adviceIds,
+      satisfaction: result.satisfaction,
+      revenue: settled.revenue,
+      reviewStars: settled.reviewStars,
+      rankBefore: settled.rankBefore,
+      rankAfter: settled.rankAfter,
+    };
+  }
+  return { ...old, version: SAVE_VERSION, clinic, treatments };
+}
+
 /** 古い形式や壊れたデータは読み込まず null を返す（新規開始になる）。 */
 export function parseSave(raw: string | null): GameState | null {
   if (!raw) return null;
@@ -42,7 +76,10 @@ export function parseSave(raw: string | null): GameState | null {
       data = { ...(data as object), version: 2, analyses: {} }; // v1→v2：症例の分析を追加
     }
     if (data && typeof data === 'object' && versionOf(data) === 2) {
-      data = { ...(data as object), version: SAVE_VERSION, treatments: {} }; // v2→v3：施術を追加
+      data = { ...(data as object), version: 3, treatments: {} }; // v2→v3：施術を追加
+    }
+    if (data && typeof data === 'object' && versionOf(data) === 3) {
+      data = migrateV3toV4(data as GameState); // v3→v4：施術の結果を診療報酬・口コミに反映
     }
     return isGameState(data) ? data : null;
   } catch {

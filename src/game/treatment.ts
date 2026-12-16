@@ -1,5 +1,4 @@
 /** 施術シミュレーションのルール（画面に依存しない純粋関数）。 */
-import type { TreatmentRecord } from '../types/game';
 import type { Patient, SatisfactionTier, TreatmentOption, Utterance } from '../types/patient';
 import type { Rating } from './analysis';
 
@@ -19,7 +18,12 @@ export function tierOf(satisfaction: number): SatisfactionTier {
   return satisfaction >= HIGH_AT ? 'high' : satisfaction >= MID_AT ? 'mid' : 'low';
 }
 
-export type TreatmentInput = Omit<TreatmentRecord, 'patientId'>;
+/** プレイヤーが選んだ内容。 */
+export interface TreatmentInput {
+  planId: string;
+  communicationId: string;
+  adviceIds: string[];
+}
 
 export function canSubmitTreatment(patient: Patient, input: TreatmentInput): boolean {
   const t = patient.treatment;

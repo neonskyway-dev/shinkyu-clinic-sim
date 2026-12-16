@@ -4,19 +4,46 @@ export const DEFAULT_CLINIC_NAME = 'さくら鍼灸院';
 export const CLINIC_NAME_MAX_LENGTH = 20;
 export const INITIAL_MONEY = 500_000;
 
+/** 診療報酬（固定額）。初診の患者は初診料と施術料の合計を受け取る。 */
+export const FEES = { firstVisit: 3_000, treatment: 4_000 } as const;
+export const FEE_PER_PATIENT = FEES.firstVisit + FEES.treatment;
+
+export interface RankRequirement {
+  /** 累計の来院患者数 */
+  patients: number;
+  /** 口コミ評価の平均（5点満点） */
+  review: number;
+}
+
 export interface FacilityRank {
   level: number;
   label: string;
   description: string;
+  /** このランクに上がる条件（最初のランクは無条件） */
+  requirement?: RankRequirement;
 }
 
-/** 施設ランク。昇格条件は Phase 2（経営）で追加する。 */
+/** 施設ランク。条件を変えたいときはここだけ直す。 */
 export const FACILITY_RANKS: readonly FacilityRank[] = [
   { level: 1, label: '開業したての個人院', description: '施術ベッド1台の小さな院' },
-  { level: 2, label: '地域の鍼灸院', description: '常連の患者が増えてきた' },
-  { level: 3, label: '評判の鍼灸院', description: '口コミで遠方からも来院がある' },
+  {
+    level: 2,
+    label: '地域の鍼灸院',
+    description: '常連の患者が増えてきた',
+    requirement: { patients: 2, review: 3.5 },
+  },
+  {
+    level: 3,
+    label: '評判の鍼灸院',
+    description: '口コミで遠方からも来院がある',
+    requirement: { patients: 6, review: 4.0 },
+  },
 ];
 
 export function getRank(level: number): FacilityRank {
   return FACILITY_RANKS.find((r) => r.level === level) ?? FACILITY_RANKS[0];
+}
+
+export function getNextRank(level: number): FacilityRank | undefined {
+  return FACILITY_RANKS.find((r) => r.level === level + 1);
 }

@@ -493,6 +493,13 @@ button {
   border-color: #c9d7c8;
 }
 
+.tag--analyzed {
+  background: var(--sage-soft);
+  color: var(--sage);
+  border-color: #c9d7c8;
+}
+
+.tag--treated,
 .tag--interviewed {
   background: var(--surface-sunk);
   color: var(--muted);
@@ -1224,4 +1231,79 @@ button {
   padding-top: 14px;
   border-top: 1px dashed var(--line-strong);
   font-size: 0.9rem;
+}
+
+/* ===== 経営（報酬・口コミ・ランク） ===== */
+.settle__amount {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sage);
+}
+
+.settle__comment {
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
+.rankup {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  border: 1px solid var(--wood-light);
+  color: var(--wood-dark);
+  font-weight: 600;
+}
+
+.stat-card__next {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.day-summary__grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  text-align: center;
+}
+
+.day-summary__grid dt {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+
+.day-summary__grid dd {
+  margin: 0;
+  font-size: clamp(1rem, 3.6vw, 1.3rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.review-list li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.review-list li:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.review-list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 2px;
 }

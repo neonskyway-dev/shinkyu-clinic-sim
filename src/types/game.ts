@@ -3,7 +3,7 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface ClinicState {
   name: string;
@@ -46,6 +46,14 @@ export interface TreatmentRecord {
   planId: string;
   communicationId: string;
   adviceIds: string[];
+  /** 施術の結果（確定時に記録。ルールを後から変えても過去の結果は変わらない） */
+  satisfaction: number;
+  /** 受け取った診療報酬 */
+  revenue: number;
+  /** 患者が残した口コミの星（1.0〜5.0） */
+  reviewStars: number;
+  rankBefore: number;
+  rankAfter: number;
 }
 
 export interface GameState {

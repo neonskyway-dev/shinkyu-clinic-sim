@@ -1,7 +1,8 @@
 import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { getPatient } from '../data/patients';
-import { canSubmitAnalysis } from '../game/analysis';
-import { canSubmitTreatment } from '../game/treatment';
+import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
+import { settleTreatment } from '../game/economy';
+import { evaluateTreatment } from '../game/treatment';
 import { canAsk, canCompleteInterview } from '../game/interview';
 import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, INITIAL_MONEY } from '../game/rules';
 import { SAVE_VERSION, type GameState } from '../types/game';
@@ -137,17 +138,32 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'completeTreatment': {
       const record = state.interviews[action.appointmentId];
       const patient = record && getPatient(record.patientId);
-      if (!patient || !state.analyses[action.appointmentId] || state.treatments[action.appointmentId]) return state;
+      const analysis = state.analyses[action.appointmentId];
+      if (!record || !patient || !analysis || state.treatments[action.appointmentId]) return state;
       const input = { planId: action.planId, communicationId: action.communicationId, adviceIds: action.adviceIds };
-      if (!canSubmitTreatment(patient, input)) return state;
+      const rating = evaluateAnalysis(patient, record.askedQuestionIds, analysis.findingIds, analysis.hypothesisId)?.rating;
+      const result = rating && evaluateTreatment(patient, rating, input);
+      if (!result) return state;
+      // 診療報酬・口コミ・施設ランクを反映する
+      const settled = settleTreatment(state.clinic, result.satisfaction);
       return {
         ...state,
+        clinic: settled.clinic,
         appointments: state.appointments.map((a) =>
           a.id === action.appointmentId ? { ...a, status: 'treated' } : a,
         ),
         treatments: {
           ...state.treatments,
-          [action.appointmentId]: { patientId: patient.id, ...input, adviceIds: [...input.adviceIds] },
+          [action.appointmentId]: {
+            patientId: patient.id,
+            ...input,
+            adviceIds: [...input.adviceIds],
+            satisfaction: result.satisfaction,
+            revenue: settled.revenue,
+            reviewStars: settled.reviewStars,
+            rankBefore: settled.rankBefore,
+            rankAfter: settled.rankAfter,
+          },
         },
       };
     }

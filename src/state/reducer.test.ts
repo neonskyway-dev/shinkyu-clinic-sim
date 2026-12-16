@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLINIC_NAME } from '../game/rules';
+import { FEE_PER_PATIENT } from '../game/rules';
 import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
 
@@ -124,12 +125,85 @@ describe('複数の患者', () => {
   });
 });
 
+/** 2人目（d1-2）まで、問診から施術までを最良の選択で進める。 */
+function treatBoth(good = true) {
+  let s = createInitialState();
+  s = gameReducer(s, { type: 'openClinic', name: 'テスト院' });
+  const plan: Record<string, { q: string[]; f: string[]; h: string; p: string; c: string; a: string[] }> = {
+    'd1-1': { q: ['q_onset', 'q_pattern', 'q_daily', 'q_desk'], f: ['f_onset', 'f_pattern'], h: 'h_posture', p: 'p_balance', c: 'c_polite', a: ['a_break', 'a_lunch'] },
+    'd1-2': { q: ['q_onset', 'q_pattern', 'q_daily', 'q_work'], f: ['f_pattern', 'f_work'], h: 'h_overuse', p: 'p_gentle', c: 'c_listen', a: ['a_medcheck', 'a_work'] },
+  };
+  for (const [id, x] of Object.entries(plan)) {
+    s = gameReducer(s, { type: 'startInterview', appointmentId: id });
+    for (const q of x.q) s = gameReducer(s, { type: 'askQuestion', appointmentId: id, questionId: q });
+    s = gameReducer(s, { type: 'completeInterview', appointmentId: id });
+    s = gameReducer(s, { type: 'completeAnalysis', appointmentId: id, findingIds: x.f, hypothesisId: good ? x.h : id === 'd1-1' ? 'h_age' : 'h_injury' });
+    s = gameReducer(s, good
+      ? { type: 'completeTreatment', appointmentId: id, planId: x.p, communicationId: x.c, adviceIds: x.a }
+      : { type: 'completeTreatment', appointmentId: id, planId: id === 'd1-1' ? 'p_strong' : 'p_strong', communicationId: 'c_jargon', adviceIds: id === 'd1-1' ? ['a_endure'] : ['a_endure'] });
+  }
+  return s;
+}
+
+describe('経営', () => {
+  it('施術を終えるたびに診療報酬が所持金に入る', () => {
+    const s = treatBoth();
+    expect(s.clinic.money).toBe(createInitialState().clinic.money + FEE_PER_PATIENT * 2);
+    expect(s.treatments['d1-1'].revenue).toBe(FEE_PER_PATIENT);
+  });
+
+  it('満足度が口コミの星になり、平均が口コミ評価になる', () => {
+    const s = treatBoth();
+    expect(s.treatments['d1-1'].reviewStars).toBe(5);
+    expect(s.clinic.review.count).toBe(2);
+    expect(s.clinic.review.average).toBe(5);
+  });
+
+  it('条件を満たすと施設ランクが上がり、その結果が記録される', () => {
+    const s = treatBoth();
+    expect(s.treatments['d1-1'].rankAfter).toBe(1); // 来院1名ではまだ上がらない
+    expect(s.treatments['d1-2'].rankBefore).toBe(1);
+    expect(s.treatments['d1-2'].rankAfter).toBe(2);
+    expect(s.clinic.rankLevel).toBe(2);
+  });
+
+  it('評価が低いとランクは上がらず、報酬は満足度に関わらず入る', () => {
+    const s = treatBoth(false);
+    expect(s.clinic.rankLevel).toBe(1);
+    expect(s.clinic.review.average).toBeLessThan(3.5);
+    expect(s.clinic.money).toBe(createInitialState().clinic.money + FEE_PER_PATIENT * 2);
+  });
+
+  it('二重に報酬を受け取れない', () => {
+    const s = treatBoth();
+    const again = gameReducer(s, { type: 'completeTreatment', appointmentId: 'd1-1', planId: 'p_balance', communicationId: 'c_polite', adviceIds: ['a_break'] });
+    expect(again.clinic.money).toBe(s.clinic.money);
+  });
+});
+
 describe('保存データ', () => {
+  it('v3 の施術済みデータは、診療報酬と口コミを反映して引き継ぐ', () => {
+    const done = treatBoth();
+    const v3 = {
+      ...done,
+      version: 3,
+      clinic: { ...createInitialState().clinic, name: 'テスト院', totalPatients: 2 },
+      treatments: Object.fromEntries(
+        Object.entries(done.treatments).map(([k, t]) => [k, { patientId: t.patientId, planId: t.planId, communicationId: t.communicationId, adviceIds: t.adviceIds }]),
+      ),
+    };
+    const migrated = parseSave(JSON.stringify(v3))!;
+    expect(migrated.version).toBe(4);
+    expect(migrated.clinic.money).toBe(done.clinic.money);
+    expect(migrated.clinic.rankLevel).toBe(2);
+    expect(migrated.treatments['d1-2'].revenue).toBe(FEE_PER_PATIENT);
+  });
+
   it('v1 の保存データは分析欄を足して引き継ぐ', () => {
     const { analyses: _a, treatments: _t, ...rest } = playThrough();
     void _a; void _t;
     const migrated = parseSave(JSON.stringify({ ...rest, version: 1 }));
-    expect(migrated?.version).toBe(3);
+    expect(migrated?.version).toBe(4);
     expect(migrated?.analyses).toEqual({});
     expect(migrated?.treatments).toEqual({});
     expect(migrated?.clinic.name).toBe('ひなた鍼灸院');

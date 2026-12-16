@@ -1,12 +1,14 @@
 import { AppHeader } from '../components/AppHeader';
 import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
+import { DaySummary } from '../components/DaySummary';
+import { ReviewsPanel } from '../components/ReviewsPanel';
 import { AppointmentList } from '../components/AppointmentList';
 import { Disclaimer } from '../components/Disclaimer';
 import { ReviewStars } from '../components/ReviewStars';
 import { StatCard } from '../components/StatCard';
 import { getPatient } from '../data/patients';
 import { formatMoney } from '../game/format';
-import { getRank } from '../game/rules';
+import { getNextRank, getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from './types';
 
@@ -14,6 +16,9 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
   const { clinic, appointments } = state;
   const rank = getRank(clinic.rankLevel);
+  const nextRank = getNextRank(clinic.rankLevel);
+  const req = nextRank?.requirement;
+  const treated = appointments.filter((a) => state.treatments[a.id]).map((a) => state.treatments[a.id]);
 
   // 対応が途中の患者を優先し、なければ次の来院予定の患者
   const next =
@@ -74,7 +79,17 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
         <dl className="stats">
           <StatCard label="所持金" value={formatMoney(clinic.money)} />
           <StatCard label="来院患者数" value={<>{clinic.totalPatients}<small> 名</small></>} note="累計" />
-          <StatCard label="施設ランク" value={<>Lv.{rank.level}</>} note={rank.label} />
+          <StatCard label="施設ランク" value={<>Lv.{rank.level}</>} note={
+              <>
+                {rank.label}
+                {req && (
+                  <span className="stat-card__next">
+                    次のランク：来院{req.patients}名・口コミ{req.review.toFixed(1)}以上
+                  </span>
+                )}
+              </>
+            }
+          />
           <StatCard
             label="口コミ評価"
             value={<ReviewStars average={clinic.review.average} count={clinic.review.count} />}
@@ -89,6 +104,9 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
           </div>
           <AppointmentList appointments={appointments} />
         </section>
+
+        {remaining === 0 && treated.length > 0 && <DaySummary treatments={treated} />}
+        <ReviewsPanel appointments={appointments} treatments={state.treatments} />
 
         <div className="home__cta">
           <button

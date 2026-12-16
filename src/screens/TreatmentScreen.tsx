@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { ClinicBackdrop } from '../components/art/ClinicBackdrop';
 import { InterviewChart } from '../components/InterviewChart';
+import { SettlementCard } from '../components/SettlementCard';
 import { OptionPicker } from '../components/OptionPicker';
 import { TreatmentResultCard } from '../components/TreatmentResultCard';
 import { getPatient } from '../data/patients';
@@ -88,10 +89,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
             {result ? (
               <>
                 <TreatmentResultCard patient={patient} result={result} />
-                <section className="panel summary__next">
-                  <h2 className="panel__title">次の工程</h2>
-                  <p className="muted">施術料金や口コミへの反映は、経営の機能として次に追加します。</p>
-                </section>
+                {saved && <SettlementCard patient={patient} record={saved} />}
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
                   ホームへ戻る
                 </button>
