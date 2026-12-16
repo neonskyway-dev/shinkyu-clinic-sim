@@ -6,6 +6,11 @@ import { kobayashiOsamu } from './kobayashi-osamu';
 import { nakamuraKeiko } from './nakamura-keiko';
 import { suzukiKenichi } from './suzuki-kenichi';
 import { tanakaYoshio } from './tanaka-yoshio';
+import { yamamotoSakura } from './yamamoto-sakura';
+import { watanabeKenta } from './watanabe-kenta';
+import { moriHikari } from './mori-hikari';
+import { takahashiKazuko } from './takahashi-kazuko';
+import { matsumotoDaisuke } from './matsumoto-daisuke';
 
 /**
  * 登録されている全患者。
@@ -19,6 +24,11 @@ export const PATIENTS: readonly Patient[] = [
   nakamuraKeiko,
   katoRen,
   kobayashiOsamu,
+  yamamotoSakura,
+  watanabeKenta,
+  takahashiKazuko,
+  moriHikari,
+  matsumotoDaisuke,
 ];
 
 const byId = new Map(PATIENTS.map((p) => [p.id, p]));

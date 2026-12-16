@@ -190,6 +190,16 @@ function playDays(days: number, mode: Mode) {
   return s;
 }
 
+/** 新患を全員診終え、翌日（再診だけの日）の朝まで進める。 */
+function playUntilReturns() {
+  let s = playDays(1, 'best');
+  while (new Set(s.appointments.map((a) => a.patientId)).size < PATIENTS_COUNT) {
+    s = gameReducer(s, { type: 'endDay' });
+    s = playToday(s, 'best');
+  }
+  return gameReducer(s, { type: 'endDay' });
+}
+
 describe('日の進行', () => {
   it('今日の予約が終わっていないと、日を終えられない', () => {
     const s = createInitialState();
@@ -219,10 +229,8 @@ describe('日の進行', () => {
   });
 
   it('新患がいなくなると、通院中の患者が再診に来る（経過は来院時に決まっている）', () => {
-    let s = playDays(2, 'best');
-    s = playToday(s, 'best');
-    s = gameReducer(s, { type: 'endDay' });
-    const day3 = s.appointments.filter((a) => a.day === 3);
+    const s = playUntilReturns();
+    const day3 = s.appointments.filter((a) => a.day === s.day);
     expect(day3.length).toBeGreaterThan(0);
     expect(day3.every((a) => a.visit === 'return' && a.status === 'waiting' && !!a.trend)).toBe(true);
     // 受診を勧めて通院を終えた患者（小林さん）は再診に来ない
@@ -231,10 +239,8 @@ describe('日の進行', () => {
   });
 
   it('再診は経過に合った方針で満足度が上がり、受診を勧めた日は施術料がない', () => {
-    let s = playDays(2, 'best');
-    s = playToday(s, 'best');
-    s = gameReducer(s, { type: 'endDay' });
-    for (const ret of s.appointments.filter((a) => a.day === 3)) {
+    let s = playUntilReturns();
+    for (const ret of s.appointments.filter((a) => a.day === s.day)) {
       const before = s.clinic;
       const best = evaluateCheckup(ret.trend!, BEST_POLICY[ret.trend!]);
       s = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: BEST_POLICY[ret.trend!] });
