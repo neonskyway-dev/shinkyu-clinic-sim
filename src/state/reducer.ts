@@ -35,6 +35,22 @@ export function createInitialState(): GameState {
   };
 }
 
+/**
+ * 保存データに、予約表へ後から追加された予約（新しい患者）を足す。
+ * 既存の予約・進行状況は変えない。
+ */
+export function withSchedule(state: GameState): GameState {
+  const have = new Set(state.appointments.map((a) => a.id));
+  const added = INITIAL_APPOINTMENTS.filter((a) => !have.has(a.id) && getPatient(a.patientId));
+  if (state.day !== 1 || added.length === 0) return state;
+  return {
+    ...state,
+    appointments: [...state.appointments, ...added.map((a) => ({ ...a, status: 'waiting' as const }))].sort((a, b) =>
+      a.time.localeCompare(b.time),
+    ),
+  };
+}
+
 export function normalizeClinicName(raw: string): string {
   const name = raw.trim().slice(0, CLINIC_NAME_MAX_LENGTH);
   return name || DEFAULT_CLINIC_NAME;

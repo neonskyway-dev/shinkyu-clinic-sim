@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLINIC_NAME } from '../game/rules';
-import { createInitialState, gameReducer } from './reducer';
+import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
 
 const appt = 'd1-1';
@@ -92,6 +92,35 @@ describe('施術', () => {
     expect(treat(s, { planId: 'p_strong' }).treatments[appt].planId).toBe('p_balance');
     expect(treat(analyzed(), { adviceIds: ['a_break', 'a_lunch', 'a_sleep'] }).treatments[appt]).toBeUndefined();
     expect(treat(analyzed(), { planId: 'nope' }).treatments[appt]).toBeUndefined();
+  });
+});
+
+describe('複数の患者', () => {
+  it('予約表は時刻順で、2人とも待機中から始まる', () => {
+    const s = createInitialState();
+    expect(s.appointments.map((a) => [a.id, a.patientId, a.status])).toEqual([
+      ['d1-1', 'sato-misaki', 'waiting'],
+      ['d1-2', 'tanaka-yoshio', 'waiting'],
+    ]);
+  });
+
+  it('患者ごとに問診・分析が独立して記録される', () => {
+    let s = gameReducer(createInitialState(), { type: 'startInterview', appointmentId: 'd1-2' });
+    for (const q of ['q_onset', 'q_pattern', 'q_daily']) {
+      s = gameReducer(s, { type: 'askQuestion', appointmentId: 'd1-2', questionId: q });
+    }
+    s = gameReducer(s, { type: 'completeInterview', appointmentId: 'd1-2' });
+    expect(s.interviews['d1-1']).toBeUndefined();
+    expect(s.appointments.map((a) => a.status)).toEqual(['waiting', 'interviewed']);
+    expect(s.clinic.totalPatients).toBe(1);
+  });
+
+  it('既存の保存データに、後から増えた予約だけを足す', () => {
+    const old = { ...playThrough(), appointments: playThrough().appointments.filter((a) => a.id === 'd1-1') };
+    const merged = withSchedule(old);
+    expect(merged.appointments.map((a) => a.id)).toEqual(['d1-1', 'd1-2']);
+    expect(merged.appointments[0].status).toBe('inInterview'); // 既存の進行は変えない
+    expect(withSchedule(merged)).toBe(merged); // 追加済みなら何もしない
   });
 });
 

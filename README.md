@@ -28,9 +28,9 @@ src/
 
 ## 患者の追加方法
 
-1. `src/data/patients/sato-misaki.ts` を複製して内容を書き換える
+1. `src/data/patients/tanaka-yoshio.ts`（2人目）などを複製して内容を書き換える。外見は `appearance` で指定
 2. `src/data/patients/index.ts` の `PATIENTS` に追加
-3. `src/data/schedule.ts` に予約を追加
+3. `src/data/schedule.ts` に予約を追加（プレイ中の保存データにも、次回の起動時に自動で足される）
 4. `npm test` で整合性を確認（存在しない情報idの参照、到達できない質問などを検出）
 
 質問の `requiresFacts` に情報 id を書くと、その情報が判明したときに質問が現れる。

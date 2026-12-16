@@ -6,4 +6,5 @@ import type { Appointment } from '../types/game';
  */
 export const INITIAL_APPOINTMENTS: readonly Omit<Appointment, 'status'>[] = [
   { id: 'd1-1', patientId: 'sato-misaki', time: '10:00' },
+  { id: 'd1-2', patientId: 'tanaka-yoshio', time: '11:00' },
 ];
