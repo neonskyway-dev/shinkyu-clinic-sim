@@ -35,6 +35,7 @@ export function App() {
   // データ削除後などは初期画面に戻す
   useEffect(() => {
     if (!state.initialized) setScreen({ name: 'clinic' });
+    window.scrollTo({ top: 0 }); // 開業の画面でスクロールした位置を持ち越さない
   }, [state.initialized]);
 
   if (!state.initialized) return <SetupScreen />;

@@ -16,6 +16,7 @@ import { CheckupDialogue } from './CheckupDialogue';
 import { currentHint, loadSeenHints, saveSeenHints, type HintId } from './guide';
 import { Face } from './Face';
 import { sfx } from '../audio/sfx';
+import { FullscreenButton } from '../components/FullscreenButton';
 import { MuteButton } from '../audio/MuteButton';
 import { VIEW } from './world';
 
@@ -32,6 +33,14 @@ const KEY_DIR: Record<string, [number, number]> = {
 };
 
 const ACTION_LABEL = { talk: '話しかける', checkup: '経過を聞く', analyze: '症例を分析する', treat: '施術を行う' } as const;
+
+/** 表示の大きさに合わせた拡大率。小さい画面では院長のまわりを拡大して、キャラクターを読みやすくする。 */
+function viewZoom(w: number, h: number): number {
+  const base = h < 460 ? 1.2 : w < 720 ? 1.8 : 1; // 高さが低い画面＝スマホの横向きなど
+  // 表示領域が背景より縦長なら、縦がうまるまで拡大する（上下に余白を出さない）
+  const fill = VIEW.imgW / (VIEW.imgH * (w / Math.max(1, h)));
+  return Math.max(base, fill);
+}
 
 export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
@@ -121,7 +130,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
               canvas.width = w;
               canvas.height = h;
             }
-            engine.setViewIfChanged(canvas.clientWidth < 720 ? 1.8 : 1, canvas.clientWidth / canvas.clientHeight);
+            engine.setViewIfChanged(viewZoom(canvas.clientWidth, canvas.clientHeight), canvas.clientWidth / canvas.clientHeight);
             engine.update(Math.min(0.05, (now - last) / 1000));
             engine.draw(ctx, canvas.width);
             const n = engine.nearbyPatient();
@@ -233,7 +242,10 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             <span className="chip"><small>残り</small>{GOAL_DAYS - state.day + 1}日</span>
             <span className="chip chip--stars"><small>口コミ</small>{state.clinic.review.count > 0 ? `★${state.clinic.review.average.toFixed(1)}` : '―'}</span>
           </div>
-          <MuteButton className="scene__mute" />
+          <div className="scene__corner">
+            <FullscreenButton />
+            <MuteButton />
+          </div>
           {hint && !dialogueOpen && ready && !dayCard && (
             <div className="guide" role="note">
               <Face id="director" mood="smile" className="guide__face" />

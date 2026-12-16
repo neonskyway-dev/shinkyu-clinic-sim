@@ -1320,7 +1320,7 @@ button {
 }
 
 /* ---------- 院内シーン（歩く・話す） ---------- */
-.scene-page { max-width: 1040px; padding-top: 12px; }
+.scene-page { max-width: 1440px; padding-top: 12px; }
 .scene {
   position: relative;
   border-radius: 14px;
@@ -1329,7 +1329,12 @@ button {
   box-shadow: 0 2px 4px rgba(60, 45, 30, 0.08), 0 8px 28px rgba(60, 45, 30, 0.12);
   border: 3px solid var(--wood-dark);
   touch-action: manipulation;
+  /* 画面の高さに収まる大きさ（見出しの帯と余白を引いた高さ × 背景の縦横比）まで広げる */
+  width: min(100%, calc((100dvh - 92px) * 960 / 740));
+  min-width: min(100%, 640px);
+  margin: 0 auto;
 }
+.scene-page .scene__bar { max-width: min(100%, calc((100dvh - 92px) * 960 / 740)); margin-inline: auto; }
 .scene__canvas { display: block; width: 100%; height: auto; aspect-ratio: 960 / 740; cursor: pointer; touch-action: manipulation; }
 .scene__hud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
 .chip {
@@ -1397,7 +1402,29 @@ button {
 .dlg__none, .dlg__hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
 .dlg__footer { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 @media (max-width: 719px) {
-  .scene__canvas { aspect-ratio: 5 / 6; }
+  .scene { width: 100%; min-width: 0; }
+  .scene__canvas { aspect-ratio: 5 / 6; max-height: calc(100dvh - 92px); }
+}
+/* 縦向きのタブレット：縦長にして、空いた下の余白を院内に使う */
+@media (orientation: portrait) and (min-width: 720px) {
+  .scene { width: 100%; }
+  .scene__canvas { aspect-ratio: 4 / 5; max-height: calc(100dvh - 92px); }
+}
+/* スマホの横向きなど、高さが低い画面：院内を画面いっぱいに、会話は右側に並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+  body:has(.scene-page) .app-header { display: none; } /* 院名と日付は院内の表示で分かる */
+  .scene-page { padding-top: 4px; }
+  .scene { width: 100%; min-width: 0; }
+  .scene-page .scene__bar { max-width: none; }
+  .scene__canvas { aspect-ratio: auto; height: calc(100dvh - 14px); }
+  .dlg { align-items: stretch; justify-content: flex-end; }
+  .dlg__window { width: 60%; flex: none; margin: 20px 6px 6px; min-height: 0; overflow-y: auto; padding-top: 36px; }
+  .dlg__name { top: 4px; }
+  .dlg__choices { max-height: none; }
+  .dlg__text { min-height: 0; }
+  .dlg__face--patient { left: 2%; bottom: 6%; width: 32%; }
+  .dlg__face--doctor { display: none; }
+  .guide { top: auto; bottom: 8px; }
 }
 @media (max-width: 640px) {
   .dlg__face { width: 34%; bottom: 24%; }
@@ -1551,8 +1578,8 @@ button {
   font: inherit; cursor: pointer; border-radius: 999px; padding: 2px 8px; line-height: 1.4;
   background: rgba(255, 250, 240, 0.92); border: 1.5px solid var(--wood-light);
 }
-.scene__mute { position: absolute; top: 8px; right: 8px; z-index: 3; }
-.scene__hud { right: 52px; }
+.scene__corner { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; }
+.scene__hud { right: 96px; }
 @media (max-width: 640px) {
   .guide { top: 72px; bottom: auto; }
   .guide p { font-size: 0.82rem; }
