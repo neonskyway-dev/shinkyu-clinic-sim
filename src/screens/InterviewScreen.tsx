@@ -54,7 +54,7 @@ export function InterviewScreen({ appointmentId, navigate }: { appointmentId: st
     return (
       <main className="page">
         <p>問診データが見つかりません。</p>
-        <button type="button" className="btn" onClick={() => navigate({ name: 'home' })}>ホームへ戻る</button>
+        <button type="button" className="btn" onClick={() => navigate({ name: 'clinic' })}>院内へ戻る</button>
       </main>
     );
   }
@@ -68,7 +68,7 @@ export function InterviewScreen({ appointmentId, navigate }: { appointmentId: st
 
   return (
     <>
-      <AppHeader clinicName={state.clinic.name} day={state.day} onBack={() => navigate({ name: 'home' })} backLabel="中断してホームへ" />
+      <AppHeader clinicName={state.clinic.name} day={state.day} onBack={() => navigate({ name: 'clinic' })} backLabel="中断して院内へ" />
       <main className="page interview">
         <div className="banner banner--room">
           <ClinicBackdrop scene="room" />

@@ -21,17 +21,32 @@ src/
     schedule.ts  予約表
   game/        画面に依存しないルール（interview.ts＝問診、rules.ts＝数値・ランク）
   state/       状態管理（reducer.ts）と保存（storage.ts＝localStorage）
-  screens/     画面（Setup / Home / Interview / InterviewSummary）
+  scene/       院内を歩いて患者と話すゲーム画面（world.ts＝座標・当たり判定・経路、engine.ts＝描画と動き、
+               ClinicScene.tsx＝画面、SceneDialogue.tsx＝メッセージウィンドウでの問診）
+  screens/     画面（Setup / Home＝予約・経営 / Interview / InterviewSummary / Analysis / Treatment）
   components/  再利用部品
   styles/      デザイントークンとスタイル
 ```
+
+## 院内シーン（歩く・話す）
+
+起動後の最初の画面は、斜め上から見下ろした院内です。院長（プレイヤー）を **タップ／クリックで移動**、
+または **矢印キー・WASD で歩かせ**、患者のそばで「話しかける」（Space / Enter / ボタン）と、
+メッセージウィンドウで問診が始まります。質問の選択・問診票への記入は従来の問診と同じロジックです。
+問診後は患者に「分析」「施術」の吹き出しが出て、話しかけると既存の分析・施術画面へ進みます。
+「予約・経営を見る」から従来の一覧画面（予約・口コミ・日の進行）にも行けます。
+
+- 背景・キャラクター画像は Blender（bpy）で作成（`tools/blender/`、手順は同フォルダの README）。
+- 家具の配置は `src/data/clinicLayout.json`。背景の描画と歩ける範囲の両方がこれを読む。
+- スマホでは、画面が院長を追いかけて拡大表示される。
 
 ## 患者の追加方法
 
 1. `src/data/patients/tanaka-yoshio.ts`（2人目）などを複製して内容を書き換える。外見は `appearance` で指定
 2. `src/data/patients/index.ts` の `PATIENTS` に追加
 3. `src/data/schedule.ts` に予約を追加（プレイ中の保存データにも、次回の起動時に自動で足される）
-4. `npm test` で整合性を確認（存在しない情報idの参照、到達できない質問などを検出）
+4. `tools/blender/render_characters.py` を再実行して、その患者のスプライトと顔グラフィックを作る（`appearance` から自動）
+5. `npm test` で整合性を確認（存在しない情報idの参照、到達できない質問などを検出）
 
 質問の `requiresFacts` に情報 id を書くと、その情報が判明したときに質問が現れる。
 

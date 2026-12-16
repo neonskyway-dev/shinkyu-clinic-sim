@@ -10,13 +10,13 @@ export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmen
   const { state } = useGame();
   const record = state.interviews[appointmentId];
   const patient = record ? getPatient(record.patientId) : undefined;
-  const goHome = () => navigate({ name: 'home' });
+  const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient) {
     return (
       <main className="page">
         <p>問診データが見つかりません。</p>
-        <button type="button" className="btn" onClick={goHome}>ホームへ戻る</button>
+        <button type="button" className="btn" onClick={goHome}>院内へ戻る</button>
       </main>
     );
   }
@@ -63,7 +63,7 @@ export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmen
         <div className="home__cta">
           <p className="summary__result">来院患者数 +1</p>
           <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
-            ホームへ戻る
+            院内へ戻る
           </button>
         </div>
       </main>

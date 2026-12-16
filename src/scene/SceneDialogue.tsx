@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getPatient } from '../data/patients';
+import { buildTranscript, canCompleteInterview, getAvailableQuestions } from '../game/interview';
+import { useGame } from '../state/GameContext';
+import type { Navigate } from '../screens/types';
+
+interface Line {
+  kind: 'doctor' | 'patient' | 'note';
+  text: string;
+  manner?: string;
+}
+
+interface Props {
+  appointmentId: string;
+  navigate: Navigate;
+  onClose: () => void;
+}
+
+const BASE = import.meta.env.BASE_URL;
+const CHAR_MS = 32;
+
+/**
+ * ゲームらしいメッセージウィンドウでの問診。
+ * 質問の選択・回答・問診票への記入は、これまでの問診画面と同じロジック（askQuestion など）を使う。
+ */
+export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
+  const { state, dispatch } = useGame();
+  const record = state.interviews[appointmentId];
+  const patient = record ? getPatient(record.patientId) : undefined;
+  const asked = useMemo(() => record?.askedQuestionIds ?? [], [record]);
+
+  const [queue, setQueue] = useState<Line[]>(() => {
+    if (!patient) return [];
+    const t = buildTranscript(patient, asked);
+    const last = [...t].reverse().find((e) => e.kind === 'patient');
+    const lines = last && last.kind === 'patient' ? last.lines : patient.greeting;
+    return lines.map((l) => ({ kind: 'patient' as const, text: l.text, manner: l.manner }));
+  });
+  const [index, setIndex] = useState(0);
+  const [shown, setShown] = useState(0);
+  const [menu, setMenu] = useState(false);
+
+  const line = queue[index];
+  const length = line ? line.text.length : 0;
+  const typing = !!line && shown < length;
+
+  useEffect(() => {
+    if (!line || shown >= length) return;
+    const t = window.setTimeout(() => setShown((n) => n + 1), CHAR_MS);
+    return () => window.clearTimeout(t);
+  }, [line, shown, length]);
+
+  const advance = useCallback(() => {
+    if (menu || !line) return;
+    if (shown < length) {
+      setShown(length);
+      return;
+    }
+    if (index < queue.length - 1) {
+      setIndex(index + 1);
+      setShown(0);
+    } else {
+      setMenu(true);
+    }
+  }, [menu, line, shown, length, index, queue.length]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        advance();
+      } else if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [advance, onClose]);
+
+  if (!patient || !record) return null;
+
+  const available = getAvailableQuestions(patient, asked);
+  const canFinish = canCompleteInterview(patient, asked);
+
+  const ask = (questionId: string) => {
+    const q = patient.questions.find((x) => x.id === questionId);
+    if (!q) return;
+    const t = buildTranscript(patient, [...asked, questionId]);
+    const last = t[t.length - 1];
+    const newFacts = last.kind === 'patient' ? last.newFacts : [];
+    const lines: Line[] = [
+      { kind: 'doctor', text: q.prompt },
+      ...q.answer.map((l) => ({ kind: 'patient' as const, text: l.text, manner: l.manner })),
+    ];
+    if (newFacts.length) lines.push({ kind: 'note', text: `問診票に記入：${newFacts.map((f) => f.text).join(' ／ ')}` });
+    dispatch({ type: 'askQuestion', appointmentId, questionId });
+    setQueue(lines);
+    setIndex(0);
+    setShown(0);
+    setMenu(false);
+  };
+
+  const finish = () => {
+    dispatch({ type: 'completeInterview', appointmentId });
+    navigate({ name: 'interviewSummary', appointmentId });
+  };
+
+  const speaker = line?.kind === 'doctor' ? 'doctor' : 'patient';
+  const speakerName = line?.kind === 'doctor' ? '院長' : line?.kind === 'note' ? '' : patient.name;
+  const progress = `${asked.length} / ${patient.questions.length}`;
+
+  return (
+    <div className="dlg" role="dialog" aria-label={`${patient.name}様との問診`}>
+      <img className={`dlg__face dlg__face--patient${speaker === 'patient' && !menu ? ' is-active' : ''}`} src={`${BASE}art/faces/${patient.id}.png`} alt="" />
+      <img className={`dlg__face dlg__face--doctor${speaker === 'doctor' || menu ? ' is-active' : ''}`} src={`${BASE}art/faces/director.png`} alt="" />
+      <div className="dlg__window" onClick={advance}>
+        {!menu && line && (
+          <>
+            {speakerName && <div className="dlg__name">{speakerName}</div>}
+            {line.manner && <p className="dlg__manner">（{line.manner}）</p>}
+            <p className={`dlg__text${line.kind === 'note' ? ' dlg__text--note' : ''}`} aria-live="polite">
+              {line.kind === 'patient' ? '「' : ''}
+              {line.text.slice(0, shown)}
+              {line.kind === 'patient' && !typing ? '」' : ''}
+            </p>
+            {!typing && <span className="dlg__next" aria-hidden="true">▼</span>}
+          </>
+        )}
+        {menu && (
+          <div className="dlg__menu" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg__name">院長</div>
+            <p className="dlg__prompt">何をたずねますか？<span className="dlg__progress">質問 {progress}</span></p>
+            <ul className="dlg__choices">
+              {available.map((q) => (
+                <li key={q.id}>
+                  <button type="button" className="dlg__choice" onClick={() => ask(q.id)}>
+                    <span aria-hidden="true">▶</span> {q.prompt}
+                  </button>
+                </li>
+              ))}
+              {available.length === 0 && <li className="dlg__none">聞けることは、すべて聞きました。</li>}
+            </ul>
+            <div className="dlg__footer">
+              <button type="button" className="btn btn--primary btn--small" onClick={finish} disabled={!canFinish}>
+                問診をおえて問診票を見る
+              </button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={onClose}>
+                いったん席をはずす
+              </button>
+            </div>
+            {!canFinish && <p className="dlg__hint">もう少し聞いてから、問診票にまとめましょう。</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

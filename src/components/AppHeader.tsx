@@ -5,7 +5,7 @@ interface Props {
   backLabel?: string;
 }
 
-export function AppHeader({ clinicName, day, onBack, backLabel = 'ホームへ' }: Props) {
+export function AppHeader({ clinicName, day, onBack, backLabel = '院内へ' }: Props) {
   return (
     <header className="app-header">
       <div className="app-header__inner">

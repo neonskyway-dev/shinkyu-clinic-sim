@@ -64,7 +64,7 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
 
   return (
     <>
-      <AppHeader clinicName={clinic.name} day={state.day} />
+      <AppHeader clinicName={clinic.name} day={state.day} onBack={() => navigate({ name: 'clinic' })} backLabel="院内へ" />
       <main className="page home">
         <div className="banner banner--home">
           <ClinicBackdrop scene="reception" />

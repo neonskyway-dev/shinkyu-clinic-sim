@@ -23,13 +23,13 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
 
   const asked = record?.askedQuestionIds ?? [];
   const findings = useMemo(() => (patient ? getSelectableFindings(patient, asked) : []), [patient, asked]);
-  const goHome = () => navigate({ name: 'home' });
+  const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient || !record.completed) {
     return (
       <main className="page">
         <p>先に問診を終えてください。</p>
-        <button type="button" className="btn" onClick={goHome}>ホームへ戻る</button>
+        <button type="button" className="btn" onClick={goHome}>院内へ戻る</button>
       </main>
     );
   }
@@ -94,7 +94,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
                   </button>
                 </section>
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
-                  ホームへ戻る
+                  院内へ戻る
                 </button>
               </>
             ) : (

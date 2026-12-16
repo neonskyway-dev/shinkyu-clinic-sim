@@ -3,6 +3,7 @@
  * App.tsx の switch に対応する画面を加える。
  */
 export type Screen =
+  | { name: 'clinic' }
   | { name: 'home' }
   | { name: 'interview'; appointmentId: string }
   | { name: 'interviewSummary'; appointmentId: string }

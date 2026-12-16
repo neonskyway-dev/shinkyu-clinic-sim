@@ -1,0 +1,26 @@
+# Blender で作る画像素材
+
+ゲームの背景・キャラクター画像は、Blender（Python モジュール `bpy`）で 3D モデルを組み立て、
+固定カメラ（斜め上からの平行投影）で撮影して作っています。画像はすでに `public/art/` に入っているので、
+**ゲームを動かすだけなら Blender は不要**です。
+
+| ファイル | 役割 |
+| --- | --- |
+| `common.py` | カメラ・ライト・輪郭線・基本図形の共通処理 |
+| `character.py` | 頭の大きい等身のキャラクターを組み立てる（髪型・服・メガネなど） |
+| `render_characters.py` | 院長と全患者のスプライト（4方向×4コマ）と顔グラフィックを出力 |
+| `render_room.py` | 院内の背景を出力（レイアウトは `src/data/clinicLayout.json`） |
+
+## 作り直すとき
+
+```bash
+python3 -m venv venv && venv/bin/pip install bpy numpy pillow     # Python 3.13 / bpy 5.x で確認
+venv/bin/python tools/blender/render_characters.py -- /tmp/art    # --only director,sato-misaki で一部だけも可
+venv/bin/python tools/blender/render_room.py -- /tmp/art
+cp /tmp/art/clinic.png /tmp/art/clinic.json public/art/ && cp /tmp/art/clinic.json src/data/clinicView.json
+cp /tmp/art/sprites/* public/art/sprites/ && cp /tmp/art/faces/* public/art/faces/
+```
+
+- 患者の見た目は `src/data/patients/*.ts` の `appearance` から読み取ります。患者を追加したら再実行してください。
+- 家具の位置を変えるときは `src/data/clinicLayout.json` を編集し、背景を再出力します（歩ける範囲も自動で追従します）。
+- `clinic.json` は、画面の座標⇔院内の座標（メートル）の変換に使う値です。

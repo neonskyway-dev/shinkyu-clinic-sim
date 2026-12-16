@@ -24,13 +24,13 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const [planId, setPlanId] = useState<string[]>([]);
   const [commId, setCommId] = useState<string[]>([]);
   const [adviceIds, setAdviceIds] = useState<string[]>([]);
-  const goHome = () => navigate({ name: 'home' });
+  const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient || !analysis) {
     return (
       <main className="page">
         <p>先に症例の分析を終えてください。</p>
-        <button type="button" className="btn" onClick={goHome}>ホームへ戻る</button>
+        <button type="button" className="btn" onClick={goHome}>院内へ戻る</button>
       </main>
     );
   }
@@ -95,7 +95,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
                 <TreatmentResultCard patient={patient} result={result} />
                 {saved && <SettlementCard patient={patient} record={saved} visit={visit} />}
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
-                  ホームへ戻る
+                  院内へ戻る
                 </button>
               </>
             ) : (
