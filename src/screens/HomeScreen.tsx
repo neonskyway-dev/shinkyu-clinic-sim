@@ -7,6 +7,7 @@ import { Disclaimer } from '../components/Disclaimer';
 import { ReviewStars } from '../components/ReviewStars';
 import { StatCard } from '../components/StatCard';
 import { getPatient } from '../data/patients';
+import { canEndDay, todaysAppointments } from '../game/day';
 import { formatMoney } from '../game/format';
 import { getNextRank, getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
@@ -14,11 +15,13 @@ import type { Navigate } from './types';
 
 export function HomeScreen({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
-  const { clinic, appointments } = state;
+  const { clinic } = state;
+  const appointments = todaysAppointments(state);
   const rank = getRank(clinic.rankLevel);
   const nextRank = getNextRank(clinic.rankLevel);
   const req = nextRank?.requirement;
   const treated = appointments.filter((a) => state.treatments[a.id]).map((a) => state.treatments[a.id]);
+  const returning = appointments.filter((a) => a.visit === 'return').length;
 
   // 対応が途中の患者を優先し、なければ次の来院予定の患者
   const next =
@@ -71,7 +74,7 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
           <h1 className="home__title">{clinic.name}</h1>
           <p className="home__lead">
             {remaining > 0
-              ? `本日の予約は残り ${remaining} 名です。`
+              ? `本日の予約は残り ${remaining} 名です。${returning > 0 ? `（再診 ${returning} 名を含む）` : ''}`
               : '本日の予約はすべて終了しました。おつかれさまでした。'}
           </p>
         </section>
@@ -106,19 +109,36 @@ export function HomeScreen({ navigate }: { navigate: Navigate }) {
         </section>
 
         {remaining === 0 && treated.length > 0 && <DaySummary treatments={treated} />}
-        <ReviewsPanel appointments={appointments} treatments={state.treatments} />
+        <ReviewsPanel appointments={state.appointments} treatments={state.treatments} />
 
         <div className="home__cta">
-          <button
-            type="button"
-            className="btn btn--primary btn--large btn--block"
-            onClick={startConsultation}
-            disabled={!next}
-          >
-            {ctaLabel}
-          </button>
+          {canEndDay(state) ? (
+            <button
+              type="button"
+              className="btn btn--primary btn--large btn--block"
+              onClick={() => {
+                dispatch({ type: 'endDay' });
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              本日の診療を終えて、翌日へ
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--primary btn--large btn--block"
+              onClick={startConsultation}
+              disabled={!next}
+            >
+              {ctaLabel}
+            </button>
+          )}
           <p className="home__cta-note muted">
-            {nextPatient ? `${next!.time}　${nextPatient.name} 様` : '次の患者はいません'}
+            {canEndDay(state)
+              ? '翌日は、新しい患者や、経過を見たい患者が来院します'
+              : nextPatient
+                ? `${next!.time}　${nextPatient.name} 様`
+                : '次の患者はいません'}
           </p>
         </div>
 

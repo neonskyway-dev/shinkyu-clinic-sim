@@ -1,10 +1,11 @@
 import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { getPatient } from '../data/patients';
 import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
+import { canEndDay, planNextDay } from '../game/day';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
 import { canAsk, canCompleteInterview } from '../game/interview';
-import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, INITIAL_MONEY } from '../game/rules';
+import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, INITIAL_MONEY } from '../game/rules';
 import { SAVE_VERSION, type GameState } from '../types/game';
 
 export type GameAction =
@@ -14,6 +15,7 @@ export type GameAction =
   | { type: 'completeInterview'; appointmentId: string }
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
   | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[] }
+  | { type: 'endDay' }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
 
@@ -29,7 +31,7 @@ export function createInitialState(): GameState {
       rankLevel: 1,
       review: { average: 0, count: 0 },
     },
-    appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, status: 'waiting' })),
+    appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const })),
     interviews: {},
     analyses: {},
     treatments: {},
@@ -46,9 +48,10 @@ export function withSchedule(state: GameState): GameState {
   if (state.day !== 1 || added.length === 0) return state;
   return {
     ...state,
-    appointments: [...state.appointments, ...added.map((a) => ({ ...a, status: 'waiting' as const }))].sort((a, b) =>
-      a.time.localeCompare(b.time),
-    ),
+    appointments: [
+      ...state.appointments,
+      ...added.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const })),
+    ].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time)),
   };
 }
 
@@ -64,7 +67,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'startInterview': {
       const appt = state.appointments.find((a) => a.id === action.appointmentId);
-      if (!appt || appt.status === 'interviewed' || !getPatient(appt.patientId)) return state;
+      if (!appt || (appt.status !== 'waiting' && appt.status !== 'inInterview') || !getPatient(appt.patientId)) return state;
       return {
         ...state,
         appointments: state.appointments.map((a) =>
@@ -144,8 +147,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const rating = evaluateAnalysis(patient, record.askedQuestionIds, analysis.findingIds, analysis.hypothesisId)?.rating;
       const result = rating && evaluateTreatment(patient, rating, input);
       if (!result) return state;
-      // 診療報酬・口コミ・施設ランクを反映する
-      const settled = settleTreatment(state.clinic, result.satisfaction);
+      // 診療報酬・口コミ・施設ランクを反映する。再診は初診料がなく、来院患者数はここで数える
+      const appt = state.appointments.find((a) => a.id === action.appointmentId);
+      const isReturn = appt?.visit === 'return';
+      const before = isReturn ? { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 } : state.clinic;
+      const settled = settleTreatment(before, result.satisfaction, isReturn ? FEE_RETURN : FEE_PER_PATIENT);
       return {
         ...state,
         clinic: settled.clinic,
@@ -165,6 +171,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             rankAfter: settled.rankAfter,
           },
         },
+      };
+    }
+
+    case 'endDay': {
+      if (!canEndDay(state)) return state;
+      const plan = planNextDay(state);
+      if (plan.appointments.length === 0) return state;
+      return {
+        ...state,
+        day: state.day + 1,
+        appointments: [...state.appointments, ...plan.appointments],
+        interviews: { ...state.interviews, ...plan.interviews },
+        analyses: { ...state.analyses, ...plan.analyses },
       };
     }
 

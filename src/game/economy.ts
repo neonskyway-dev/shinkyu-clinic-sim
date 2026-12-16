@@ -34,16 +34,20 @@ export interface Settlement {
 }
 
 /** 施術の確定時に、診療報酬・口コミ・ランクを院の状態に反映する。 */
-export function settleTreatment(clinic: ClinicState, satisfaction: number): Settlement {
+export function settleTreatment(
+  clinic: ClinicState,
+  satisfaction: number,
+  revenue: number = FEE_PER_PATIENT,
+): Settlement {
   const reviewStars = starsFromSatisfaction(satisfaction);
   const { average, count } = clinic.review;
   const next: ClinicState = {
     ...clinic,
-    money: clinic.money + FEE_PER_PATIENT,
+    money: clinic.money + revenue,
     review: { average: (average * count + reviewStars) / (count + 1), count: count + 1 },
   };
   next.rankLevel = computeRankLevel(next);
-  return { clinic: next, revenue: FEE_PER_PATIENT, reviewStars, rankBefore: clinic.rankLevel, rankAfter: next.rankLevel };
+  return { clinic: next, revenue, reviewStars, rankBefore: clinic.rankLevel, rankAfter: next.rankLevel };
 }
 
 /** 口コミの文面。患者データに、満足度の段階ごとの文面を持たせている。 */

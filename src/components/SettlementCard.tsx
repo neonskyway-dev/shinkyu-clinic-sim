@@ -1,12 +1,20 @@
 import { reviewComment, reviewerLabel } from '../game/economy';
 import { formatMoney } from '../game/format';
 import { FEES, getRank } from '../game/rules';
-import type { TreatmentRecord } from '../types/game';
+import type { TreatmentRecord, VisitType } from '../types/game';
 import type { Patient } from '../types/patient';
 import { ReviewStars } from './ReviewStars';
 
 /** 施術の確定で得られた診療報酬・口コミ・ランクの変化。 */
-export function SettlementCard({ patient, record }: { patient: Patient; record: TreatmentRecord }) {
+export function SettlementCard({
+  patient,
+  record,
+  visit = 'new',
+}: {
+  patient: Patient;
+  record: TreatmentRecord;
+  visit?: VisitType;
+}) {
   const rankedUp = record.rankAfter > record.rankBefore;
   const rank = getRank(record.rankAfter);
   return (
@@ -18,7 +26,11 @@ export function SettlementCard({ patient, record }: { patient: Patient; record: 
           <dt>診療報酬</dt>
           <dd>
             <span className="settle__amount">+{formatMoney(record.revenue)}</span>
-            <span className="muted">　初診料 {formatMoney(FEES.firstVisit)} ＋ 施術料 {formatMoney(FEES.treatment)}</span>
+            <span className="muted">
+              {visit === 'return'
+                ? `　再診：施術料 ${formatMoney(FEES.treatment)}`
+                : `　初診料 ${formatMoney(FEES.firstVisit)} ＋ 施術料 ${formatMoney(FEES.treatment)}`}
+            </span>
           </dd>
         </div>
         <div>

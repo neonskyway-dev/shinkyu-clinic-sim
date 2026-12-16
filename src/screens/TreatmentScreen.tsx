@@ -19,6 +19,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const patient = record ? getPatient(record.patientId) : undefined;
   const analysis = state.analyses[appointmentId];
   const saved = state.treatments[appointmentId];
+  const visit = state.appointments.find((a) => a.id === appointmentId)?.visit ?? 'new';
 
   const [planId, setPlanId] = useState<string[]>([]);
   const [commId, setCommId] = useState<string[]>([]);
@@ -66,6 +67,9 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
         <div>
           <p className="home__eyebrow">施術シミュレーション</p>
           <h1 className="interview__title">{patient.name} 様</h1>
+          {visit === 'return' && (
+            <p className="return-note">再診：前回のカルテ（問診票・見立て）を引き継いでいます。今回の施術を決めましょう。</p>
+          )}
           <p className="muted">
             施術の方針、患者さんへの声かけ、生活アドバイスを選びます。選択式のゲームであり、具体的な手技や施術方法は扱いません。実際の施術は、必ず有資格者のもとで学んでください。
           </p>
@@ -89,7 +93,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
             {result ? (
               <>
                 <TreatmentResultCard patient={patient} result={result} />
-                {saved && <SettlementCard patient={patient} record={saved} />}
+                {saved && <SettlementCard patient={patient} record={saved} visit={visit} />}
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
                   ホームへ戻る
                 </button>

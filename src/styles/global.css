@@ -1307,3 +1307,14 @@ button {
   justify-content: space-between;
   margin-bottom: 2px;
 }
+
+/* ===== 再診 ===== */
+.return-note {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--sage-soft);
+  border: 1px solid #d3dfd2;
+  color: var(--sage);
+  font-size: 0.9rem;
+}

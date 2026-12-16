@@ -3,7 +3,7 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface ClinicState {
   name: string;
@@ -18,12 +18,18 @@ export interface ClinicState {
 
 export type AppointmentStatus = 'waiting' | 'inInterview' | 'interviewed' | 'analyzed' | 'treated';
 
+/** new＝初診（新患） / return＝再診（前回のカルテを引き継ぎ、施術から始める） */
+export type VisitType = 'new' | 'return';
+
 export interface Appointment {
   id: string;
   patientId: string;
+  /** 何日目の予約か */
+  day: number;
   /** "10:00" 形式 */
   time: string;
   status: AppointmentStatus;
+  visit: VisitType;
 }
 
 /** 患者ごとの問診の進み具合。会話ログは質問 id の並びから復元する。 */

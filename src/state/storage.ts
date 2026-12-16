@@ -62,7 +62,8 @@ function migrateV3toV4(old: GameState): GameState {
       rankAfter: settled.rankAfter,
     };
   }
-  return { ...old, version: SAVE_VERSION, clinic, treatments };
+  // 途中段階（v4）の形のまま、次の移行へ渡す
+  return { ...old, version: 4, clinic, treatments } as unknown as GameState;
 }
 
 /** 古い形式や壊れたデータは読み込まず null を返す（新規開始になる）。 */
@@ -80,6 +81,15 @@ export function parseSave(raw: string | null): GameState | null {
     }
     if (data && typeof data === 'object' && versionOf(data) === 3) {
       data = migrateV3toV4(data as GameState); // v3→v4：施術の結果を診療報酬・口コミに反映
+    }
+    if (data && typeof data === 'object' && versionOf(data) === 4) {
+      const old = data as GameState;
+      data = {
+        ...old,
+        version: SAVE_VERSION,
+        // v4→v5：予約に「何日目か」と「初診／再診」を追加（既存の予約はすべて 1 日目の初診）
+        appointments: old.appointments.map((a) => ({ ...a, day: 1, visit: 'new' as const })),
+      };
     }
     return isGameState(data) ? data : null;
   } catch {

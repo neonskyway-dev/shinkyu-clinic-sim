@@ -6,7 +6,16 @@ export const INITIAL_MONEY = 500_000;
 
 /** 診療報酬（固定額）。初診の患者は初診料と施術料の合計を受け取る。 */
 export const FEES = { firstVisit: 3_000, treatment: 4_000 } as const;
+/** 初診（新患）の診療報酬 */
 export const FEE_PER_PATIENT = FEES.firstVisit + FEES.treatment;
+/** 再診は初診料がかからず、施術料のみ */
+export const FEE_RETURN = FEES.treatment;
+
+/** 1 日に診られる人数（施設ランクが上がるほど増える） */
+export const SLOT_TIMES = ['10:00', '11:00', '12:00', '14:00', '15:00'] as const;
+export function dailyCapacity(rankLevel: number): number {
+  return Math.min(SLOT_TIMES.length, 2 + rankLevel);
+}
 
 export interface RankRequirement {
   /** 累計の来院患者数 */
