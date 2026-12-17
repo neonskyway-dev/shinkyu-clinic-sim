@@ -27,9 +27,12 @@ export function isReferralPlan(planId: string): boolean {
  */
 export function careEventsFor(patient: Patient, appointmentId: string, visit: Visit = 'new'): CareEvent[] {
   const shuffled = stableShuffle(CARE_EVENTS, `${appointmentId}:care`).map((e) => e.id);
-  if (visit === 'return') return shuffled.slice(0, RETURN_CARE_EVENT_COUNT).map((id) => byId.get(id)!);
-  const ids = patient.careEvents ?? shuffled;
-  return ids.slice(0, CARE_EVENT_COUNT).map((id) => byId.get(id)!).filter(Boolean);
+  const ids = visit === 'return' ? shuffled.slice(0, RETURN_CARE_EVENT_COUNT) : (patient.careEvents ?? shuffled).slice(0, CARE_EVENT_COUNT);
+  return ids
+    .map((id) => byId.get(id))
+    .filter((e): e is CareEvent => !!e)
+    // 選択肢の並びも予約ごとに混ぜる（データ上は最良の対応が先頭なので、そのままだと答えが分かってしまう）
+    .map((e) => ({ ...e, options: stableShuffle(e.options, `${appointmentId}:care:${e.id}`) }));
 }
 
 /** 保存する形：「出来事id:選択肢id」 */

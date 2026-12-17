@@ -10,6 +10,7 @@ import { canSubmitAnalysis, evaluateAnalysis, getSelectableFindings } from '../g
 import { buildChart } from '../game/interview';
 import { stableShuffle } from '../game/shuffle';
 import { useGame } from '../state/GameContext';
+import { useRevealOnDone } from '../components/useRevealOnDone';
 import type { Navigate } from './types';
 
 export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: string; navigate: Navigate }) {
@@ -20,6 +21,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
 
   const [findingIds, setFindingIds] = useState<string[]>([]);
   const [hypothesisId, setHypothesisId] = useState<string | null>(null);
+  const resultRef = useRevealOnDone<HTMLDivElement>(!!saved);
 
   const asked = record?.askedQuestionIds ?? [];
   const findings = useMemo(() => (patient ? getSelectableFindings(patient, asked) : []), [patient, asked]);
@@ -84,7 +86,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
             </section>
 
             {result ? (
-              <>
+              <div ref={resultRef} className="result-anchor">
                 <AnalysisResultCard result={result} />
                 <section className="panel summary__next">
                   <h2 className="panel__title">次の工程</h2>
@@ -100,7 +102,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
                   院内へ戻る
                 </button>
-              </>
+              </div>
             ) : (
               <div className="analysis__submit">
                 <button type="button" className="btn btn--primary btn--large btn--block" disabled={!ready} onClick={submit}>

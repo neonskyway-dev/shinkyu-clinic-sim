@@ -11,6 +11,7 @@
 | `render_characters.py` | 院長と全患者のスプライト（4方向×4コマ）と顔グラフィックを出力 |
 | `render_room.py` | 院内の背景を出力（レイアウトは `src/data/clinicLayout.json`） |
 | `render_treatment.py` | 施術中の場面（ベッドまわりの背景、横になった患者、そばに立つ院長）を出力 |
+| `contact_shadow.py` | 施術中の場面の影を整える：院長の長い影を消して足もとに丸い影を付け直し、患者の画像に残った院長の影を消す（`render_treatment.py` が使う。書き出し済みの画像に直接かけることもできる） |
 
 ## 作り直すとき
 

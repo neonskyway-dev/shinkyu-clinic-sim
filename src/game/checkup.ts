@@ -124,7 +124,6 @@ const GENERIC_LINES: Record<Trend, Utterance[][]> = {
 /** 再診のはじめに患者が話す、経過の報告。患者データに専用のせりふがあればそちらを使う。 */
 export function checkupLines(patient: Patient, trend: Trend, day: number): Utterance[] {
   const own = patient.checkupLines?.[trend];
-  if (own && own.length) return own;
-  const variants = GENERIC_LINES[trend];
+  const variants = own && own.length ? own : GENERIC_LINES[trend];
   return variants[Math.abs(wobble(patient.id, day + 7)) % variants.length];
 }

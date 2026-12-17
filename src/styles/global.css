@@ -626,12 +626,15 @@ button {
 }
 
 .interview__main,
-.interview__side {
+.interview__side,
+.result-anchor {
   display: flex;
   flex-direction: column;
   gap: var(--space);
   min-width: 0;
 }
+/* 結果が出たらここまでスクロールする。上の固定ヘッダーに隠れないよう余白をとる */
+.result-anchor { scroll-margin-top: 76px; }
 
 /* スマートフォン：タブで切り替え */
 .pane {

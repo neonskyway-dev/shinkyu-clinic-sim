@@ -13,6 +13,7 @@ import { stableShuffle } from '../game/shuffle';
 import { canSubmitTreatment, evaluateTreatment } from '../game/treatment';
 import { isReferralPlan, parseCare } from '../game/care';
 import { TreatmentScene } from '../scene/TreatmentScene';
+import { useRevealOnDone } from '../components/useRevealOnDone';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from './types';
 
@@ -28,6 +29,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const [commId, setCommId] = useState<string[]>([]);
   const [adviceIds, setAdviceIds] = useState<string[]>([]);
   const [playing, setPlaying] = useState(false);
+  const resultRef = useRevealOnDone<HTMLDivElement>(!!saved);
   const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient || !analysis) {
@@ -66,7 +68,6 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const finishScene = (careIds: string[]) => {
     dispatch({ type: 'completeTreatment', appointmentId, ...input, careIds });
     setPlaying(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -109,13 +110,13 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
             </section>
 
             {result ? (
-              <>
+              <div ref={resultRef} className="result-anchor">
                 <TreatmentResultCard patient={patient} result={result} />
                 {saved && <SettlementCard patient={patient} record={saved} visit={visit} />}
                 <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
                   院内へ戻る
                 </button>
-              </>
+              </div>
             ) : (
               <div className="analysis__submit">
                 <button type="button" className="btn btn--primary btn--large btn--block" disabled={!ready} onClick={submit}>

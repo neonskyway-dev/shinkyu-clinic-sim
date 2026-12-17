@@ -56,4 +56,21 @@ describe('施術中の出来事', () => {
     expect(parseCare(p, 'd5-2', [careKey(e.id, e.options[0].id)], 'return')).not.toBeNull();
     expect(parseCare(p, 'd5-2', [careKey(e.id, e.options[0].id)], 'new')).toBeNull();
   });
+  it('選択肢の並びは予約ごとに混ざり、最良の対応がいつも先頭にはならない', () => {
+    let bestFirst = 0;
+    let total = 0;
+    for (const p of PATIENTS) {
+      for (let d = 1; d <= 10; d++) {
+        for (const e of careEventsFor(p, `d${d}-${p.id}`)) {
+          const best = Math.max(...e.options.map((o) => o.points));
+          if (e.options[0].points === best) bestFirst++;
+          total++;
+        }
+      }
+    }
+    expect(bestFirst / total).toBeLessThan(0.6);
+    // 同じ予約なら、読み直しても同じ並び
+    const p = PATIENTS[0];
+    expect(careEventsFor(p, 'd1-1')[0].options.map((o) => o.id)).toEqual(careEventsFor(p, 'd1-1')[0].options.map((o) => o.id));
+  });
 });

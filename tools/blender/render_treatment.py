@@ -163,6 +163,8 @@ def render(scene, path):
 
 
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from contact_shadow import clear_beside_bed, replace_shadow  # noqa: E402
 meta = {'w': IMG_W, 'h': IMG_H, 'layers': {}}
 meta_path = os.path.join(out, 'meta.json')
 if os.path.exists(meta_path):
@@ -183,8 +185,13 @@ def crop_set(name, exprs):
         im = Image.open(f).convert('RGBA')
         r, g, b, a = im.split()
         a = a.point(lambda v: 0 if v < 30 else v)  # 影受けのうっすらした曇りを消す
+        im = Image.merge('RGBA', (r, g, b, a)).crop((x0, y0, x1, y1))
+        if name == 'director':
+            im = replace_shadow(im)  # 長く伸びた影を消し、足もとに丸い影を付け直す
+        else:
+            im = clear_beside_bed(im)  # 患者の画像に残った院長の影を消す
         # 軽くするため WebP で保存する（ブラウザはどれも表示できる）
-        Image.merge('RGBA', (r, g, b, a)).crop((x0, y0, x1, y1)).save(f[:-4] + '.webp', 'WEBP', quality=88, method=6, alpha_quality=90)
+        im.save(f[:-4] + '.webp', 'WEBP', quality=88, method=6, alpha_quality=90)
         os.remove(f)
     meta['layers'][name] = {'x': x0, 'y': y0, 'w': x1 - x0, 'h': y1 - y0}
 
