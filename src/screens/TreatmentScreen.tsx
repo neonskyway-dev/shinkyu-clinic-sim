@@ -11,6 +11,8 @@ import { evaluateAnalysis } from '../game/analysis';
 import { buildChart } from '../game/interview';
 import { stableShuffle } from '../game/shuffle';
 import { canSubmitTreatment, evaluateTreatment } from '../game/treatment';
+import { isReferralPlan, parseCare } from '../game/care';
+import { TreatmentScene } from '../scene/TreatmentScene';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from './types';
 
@@ -25,6 +27,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const [planId, setPlanId] = useState<string[]>([]);
   const [commId, setCommId] = useState<string[]>([]);
   const [adviceIds, setAdviceIds] = useState<string[]>([]);
+  const [playing, setPlaying] = useState(false);
   const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient || !analysis) {
@@ -51,16 +54,25 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
         planId: saved.planId,
         communicationId: saved.communicationId,
         adviceIds: saved.adviceIds,
-      })
+      }, parseCare(patient, appointmentId, saved.careIds ?? []) ?? [])
     : null;
 
+  // 施術をする方針なら、施術中の場面を見せてから確定する。受診を勧める方針は施術をしないので、すぐ確定
   const submit = () => {
-    if (ready) dispatch({ type: 'completeTreatment', appointmentId, ...input });
+    if (!ready) return;
+    if (isReferralPlan(input.planId)) dispatch({ type: 'completeTreatment', appointmentId, ...input });
+    else setPlaying(true);
+  };
+  const finishScene = (careIds: string[]) => {
+    dispatch({ type: 'completeTreatment', appointmentId, ...input, careIds });
+    setPlaying(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <>
       <AppHeader clinicName={state.clinic.name} day={state.day} onBack={goHome} />
+      {playing && !saved && <TreatmentScene patient={patient} appointmentId={appointmentId} onDone={finishScene} />}
       <main className="page analysis">
         <SceneBanner
           area="bed"
@@ -77,7 +89,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
             <p className="return-note">再診：前回のカルテ（問診票・見立て）を引き継いでいます。今回の施術を決めましょう。</p>
           )}
           <p className="muted">
-            施術の方針、患者さんへの声かけ、生活アドバイスを選びます。選択式のゲームであり、具体的な手技や施術方法は扱いません。実際の施術は、必ず有資格者のもとで学んでください。
+            施術の方針、患者さんへの声かけ、生活アドバイスを選びます。施術中は、横になっている患者さんの様子に気を配りましょう。選択式のゲームであり、具体的な手技や施術方法は扱いません。実際の施術は、必ず有資格者のもとで学んでください。
           </p>
         </div>
 

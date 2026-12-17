@@ -14,6 +14,7 @@ export const yamamotoSakura: Patient = {
   appearance: { skin: '#f2d4bc', hair: '#4b3326', hairStyle: 'long', clothes: '#e3c28f' },
   occupation: '保育士（1歳の子の母）',
   personality: '明るく面倒見がよい。自分のことは後回しにしがち。',
+  careEvents: ['time', 'posture'],
   symptom: '右の手首から親指にかけての痛み',
   visitReason: '抱っこや仕事で手首が痛み、ペットボトルのふたも開けにくくなってきた。',
   greeting: [

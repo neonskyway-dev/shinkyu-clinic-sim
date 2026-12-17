@@ -10,6 +10,7 @@ export const nakamuraKeiko: Patient = {
   appearance: { skin: '#efcfb4', hair: '#4a4038', hairStyle: 'bob', clothes: '#b7a58f' },
   occupation: 'パート（スーパーのレジ）',
   personality: '周りに気をつかい、体調のことは家族にも話しにくいと感じている。ゆっくり話すうちに本音が出る。',
+  careEvents: ['cold', 'sleep'],
   symptom: 'のぼせ・寝汗、足先の冷え、肩こり、気分の波',
   visitReason: '半年ほど前から体調の波が続き、内科では「年齢的なもの」と言われた。つらさを分かってもらえず、友人の紹介で来院した。',
   greeting: [

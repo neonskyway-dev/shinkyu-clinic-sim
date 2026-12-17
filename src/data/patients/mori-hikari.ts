@@ -13,6 +13,7 @@ export const moriHikari: Patient = {
   appearance: { skin: '#f4dac6', hair: '#8a5a3c', hairStyle: 'bob', clothes: '#c9a3c4' },
   occupation: '美容師',
   personality: '明るくおしゃべり。つい自分のことは後回しにする。',
+  careEvents: ['chatty', 'cold'],
   symptom: 'ふくらはぎのだるさ・むくみと、腰の重さ',
   visitReason: '夕方になると脚がパンパンで、腰も重い。先輩に勧められて来院した。',
   greeting: [

@@ -1,0 +1,64 @@
+/** 施術中の出来事（気配り）のルール。画面に依存しない純粋関数。 */
+import { CARE_EVENTS, type CareEvent, type CareOption } from '../data/careEvents';
+import type { Patient } from '../types/patient';
+import { stableShuffle } from './shuffle';
+
+/** 1回の施術で起こる出来事の数 */
+export const CARE_EVENT_COUNT = 2;
+
+const byId = new Map(CARE_EVENTS.map((e) => [e.id, e]));
+
+export function getCareEvent(id: string): CareEvent | undefined {
+  return byId.get(id);
+}
+
+/** 受診を勧めて施術をしない方針（施術中の場面がない）。 */
+export function isReferralPlan(planId: string): boolean {
+  return planId === 'p_refer';
+}
+
+/** この予約の施術中に起こる出来事。患者データの指定があればそれを、なければ予約ごとに決まった組み合わせ。 */
+export function careEventsFor(patient: Patient, appointmentId: string): CareEvent[] {
+  const ids = patient.careEvents ?? stableShuffle(CARE_EVENTS, `${appointmentId}:care`).map((e) => e.id);
+  return ids.slice(0, CARE_EVENT_COUNT).map((id) => byId.get(id)!).filter(Boolean);
+}
+
+/** 保存する形：「出来事id:選択肢id」 */
+export function careKey(eventId: string, optionId: string): string {
+  return `${eventId}:${optionId}`;
+}
+
+export interface CareChoice {
+  event: CareEvent;
+  option: CareOption;
+}
+
+/** 保存した選択を読み戻す。不正な値は null。 */
+export function parseCare(patient: Patient, appointmentId: string, careIds: readonly string[]): CareChoice[] | null {
+  const events = careEventsFor(patient, appointmentId);
+  if (careIds.length !== events.length) return null;
+  const out: CareChoice[] = [];
+  for (let i = 0; i < events.length; i++) {
+    const [eventId, optionId] = careIds[i].split(':');
+    const option = events[i].options.find((o) => o.id === optionId);
+    if (eventId !== events[i].id || !option) return null;
+    out.push({ event: events[i], option });
+  }
+  return out;
+}
+
+/** 気配りによる満足度の増減。 */
+export function careModifier(choices: readonly CareChoice[]): number {
+  return choices.reduce((s, c) => s + c.option.points, 0);
+}
+
+/** 振り返りに並べるための形（施術の選択肢と同じ形）にする。 */
+export function careAsOption(c: CareChoice): { id: string; label: string; description: string; points: number; feedback: string } {
+  return {
+    id: careKey(c.event.id, c.option.id),
+    label: `${c.event.title}　→　${c.option.label}`,
+    description: c.event.title,
+    points: c.option.points,
+    feedback: c.option.feedback,
+  };
+}

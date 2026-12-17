@@ -10,6 +10,7 @@ export const suzukiKenichi: Patient = {
   appearance: { skin: '#e2bd98', hair: '#2b2420', hairStyle: 'parted', clothes: '#6c7b8c' },
   occupation: '宅配ドライバー',
   personality: '無口でまじめ。仕事を休めないと思い込み、痛みを我慢して働き続けがち。',
+  careEvents: ['posture', 'time'],
   symptom: '慢性的な腰の痛みと重だるさ',
   visitReason: '半年以上続く腰痛が、運転中も荷物の上げ下ろしもつらくなり、妻に勧められて来院した。',
   greeting: [

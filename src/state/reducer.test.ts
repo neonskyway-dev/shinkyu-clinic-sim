@@ -449,3 +449,33 @@ describe('保存データ', () => {
     expect(m.trend).toBeDefined();
   });
 });
+
+describe('施術中の気配り', () => {
+  const ready = () => {
+    let s = gameReducer(playThrough(), { type: 'completeInterview', appointmentId: appt });
+    s = gameReducer(s, { type: 'completeAnalysis', appointmentId: appt, findingIds: ['f_onset', 'f_pattern'], hypothesisId: 'h_posture' });
+    return s;
+  };
+  const base = { type: 'completeTreatment' as const, appointmentId: appt, planId: 'p_balance', communicationId: 'c_polite', adviceIds: ['a_break', 'a_lunch'] };
+
+  it('良い対応は満足度を上げ、悪い対応は下げる。選択は保存される', async () => {
+    const { careEventsFor, careKey } = await import('../game/care');
+    const p = getPatient('sato-misaki')!;
+    const events = careEventsFor(p, appt);
+    const pick = (best: boolean) => events.map((e) => {
+      const o = [...e.options].sort((x, y) => (best ? y.points - x.points : x.points - y.points))[0];
+      return careKey(e.id, o.id);
+    });
+    const plain = gameReducer(ready(), base).treatments[appt].satisfaction;
+    const good = gameReducer(ready(), { ...base, careIds: pick(true) }).treatments[appt];
+    const bad = gameReducer(ready(), { ...base, careIds: pick(false) }).treatments[appt];
+    expect(good.careIds).toEqual(pick(true));
+    expect(good.satisfaction).toBeGreaterThanOrEqual(plain);
+    expect(bad.satisfaction).toBeLessThan(plain);
+  });
+
+  it('不正な対応の値は受け付けない', () => {
+    const s = gameReducer(ready(), { ...base, careIds: ['cold:towel'] });
+    expect(s.treatments[appt]).toBeUndefined();
+  });
+});

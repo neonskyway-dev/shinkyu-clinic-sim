@@ -149,6 +149,8 @@ export interface Patient {
   interviewBudget?: number;
   /** 危険な兆候がある（受診を勧めないまま再診すると悪化する） */
   redFlag?: boolean;
+  /** 施術中に起こる出来事の id（src/data/careEvents.ts。なければ予約ごとに自動で選ぶ） */
+  careEvents?: string[];
   /** 再診で話す経過の報告（なければ共通のせりふ） */
   checkupLines?: Partial<Record<'better' | 'same' | 'worse', Utterance[]>>;
 }

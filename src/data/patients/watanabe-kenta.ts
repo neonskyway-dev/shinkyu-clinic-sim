@@ -14,6 +14,7 @@ export const watanabeKenta: Patient = {
   appearance: { skin: '#ecc8a6', hair: '#2a2421', hairStyle: 'short', clothes: '#7d8f7a', glasses: true },
   occupation: 'システムエンジニア（在宅勤務）',
   personality: '理屈っぽいが素直。数字やデータで説明されると納得する。',
+  careEvents: ['sleep', 'posture'],
   symptom: '目の奥の疲れ、首のこり、夕方の頭の重さ',
   visitReason: '在宅勤務になってから目と首がつらく、夕方は頭が重くて仕事に集中できない。',
   greeting: [

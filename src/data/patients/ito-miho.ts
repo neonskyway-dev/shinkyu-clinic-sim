@@ -10,6 +10,7 @@ export const itoMiho: Patient = {
   appearance: { skin: '#f1d3bb', hair: '#5a3b2a', hairStyle: 'bun', clothes: '#d7b6b0' },
   occupation: '看護師（夜勤あり）',
   personality: '責任感が強く、人の世話は得意だが、自分の不調は後回しにする。',
+  careEvents: ['sleep', 'cold'],
   symptom: '頭痛（夜勤の後半〜夕方）、寝不足、首の張り',
   visitReason: '夜勤のある勤務で頭痛と寝不足が続き、同僚に勧められて来院した。',
   greeting: [

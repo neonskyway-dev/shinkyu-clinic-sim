@@ -1593,3 +1593,70 @@ button {
   .scene__hud .chip { font-size: 0.72rem; padding: 2px 7px; gap: 4px; }
   .scene__hud .chip small { font-size: 0.62rem; }
 }
+
+/* ---------- 施術中の場面 ---------- */
+.ts {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center;
+  background: rgba(40, 28, 18, 0.55);
+  padding: 12px;
+  animation: ts-fade 0.3s ease-out both;
+}
+@keyframes ts-fade { from { opacity: 0; } }
+.ts__frame {
+  width: min(100%, 1100px, calc((100dvh - 230px) * 16 / 9));
+  min-width: min(100%, 560px);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.ts__stage {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+  border-radius: 14px; border: 3px solid var(--wood-dark); background: #efe5d0;
+  box-shadow: 0 8px 28px rgba(40, 28, 18, 0.35);
+}
+/* 絵は常に 16:9。表示枠の縦横比が違うときは、中央を基準に切り取る */
+.ts__art { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 16 / 9; transform: translateX(-50%); }
+.ts__room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.ts__layer { position: absolute; display: block; height: auto; user-select: none; pointer-events: none; }
+.ts__patient { transform-origin: 50% 100%; }
+.ts__patient.is-sleeping { animation: ts-breathe 3.2s ease-in-out infinite; }
+@keyframes ts-breathe { 50% { transform: scale(1.006, 1.012); } }
+.ts__light {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s;
+  background: radial-gradient(ellipse at 50% 35%, rgba(255, 240, 205, 0.35), rgba(255, 240, 205, 0) 60%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 250, 230, 0.18) 45%, rgba(255, 255, 255, 0) 60%);
+}
+.ts__light.is-on { opacity: 1; }
+.ts__zzz { position: absolute; display: flex; gap: 2px; font-weight: 700; color: var(--wood); font-size: clamp(0.9rem, 2.2vw, 1.4rem); pointer-events: none; }
+.ts__zzz i { font-style: normal; animation: ts-z 2.4s ease-in-out infinite both; opacity: 0; }
+.ts__zzz i:nth-child(2) { animation-delay: 0.5s; font-size: 1.2em; }
+.ts__zzz i:nth-child(3) { animation-delay: 1s; font-size: 1.45em; }
+@keyframes ts-z { 0% { opacity: 0; transform: translateY(8px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+.ts__react {
+  position: absolute; font-size: clamp(1.4rem, 3.4vw, 2.4rem); font-weight: 700; color: var(--muted); pointer-events: none;
+  animation: ts-react 1.6s ease-out both; text-shadow: 0 2px 6px rgba(255, 255, 255, 0.9);
+}
+.ts__react.is-good { color: #e07a8a; }
+@keyframes ts-react { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 20% { opacity: 1; transform: translateY(0) scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+.ts__hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.ts__badge { padding: 3px 12px; border-radius: 999px; background: var(--sage); color: #fff; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.1em; }
+.ts__progress { flex: 0 1 220px; height: 8px; border-radius: 99px; background: rgba(255, 250, 240, 0.85); border: 1.5px solid var(--wood-light); overflow: hidden; }
+.ts__progress span { display: block; height: 100%; background: var(--sage); transition: width 0.6s ease-out; }
+.ts__window { margin: 0; width: 100%; min-height: 150px; }
+.ts__window .dlg__choices { max-height: none; }
+.ts__skip { position: absolute; right: 14px; bottom: 12px; }
+@media (max-width: 640px) {
+  .ts { padding: 6px; align-items: start; overflow-y: auto; }
+  .ts__frame { min-width: 0; width: 100%; }
+  .ts__stage { aspect-ratio: 4 / 3; }
+  .ts__window { min-height: 0; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .ts { padding: 6px; }
+  .ts__frame { width: 100%; flex-direction: row; align-items: stretch; height: calc(100dvh - 12px); }
+  .ts__stage { flex: 1 1 55%; aspect-ratio: auto; }
+  .ts__window { flex: 1 1 45%; overflow-y: auto; min-height: 0; padding-top: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts__patient.is-sleeping, .ts__zzz i, .ts__react { animation: none; }
+  .ts__zzz i, .ts__react { opacity: 1; }
+}

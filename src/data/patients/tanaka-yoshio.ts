@@ -10,6 +10,7 @@ export const tanakaYoshio: Patient = {
   appearance: { skin: '#e6c4a0', hair: '#b8b3ab', hairStyle: 'short', clothes: '#7f8ea3', glasses: true },
   occupation: '元大工（現在は年金暮らしで、畑仕事を続けている）',
   personality: '話好きで明るい。話が脱線しがちで、痛みは「大したことない」と軽く言う傾向がある。',
+  careEvents: ['chatty', 'toilet'],
   symptom: '右膝の痛み、階段の上り下りのつらさ',
   visitReason: '畑仕事のあとに膝が痛み、孫との散歩にも行けなくなってきた。娘に勧められて初めて来院した。',
   greeting: [

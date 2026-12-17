@@ -10,6 +10,7 @@ export const katoRen: Patient = {
   appearance: { skin: '#e8c3a0', hair: '#231c19', hairStyle: 'short', clothes: '#8aa0b8' },
   occupation: '高校2年生（バスケットボール部）',
   personality: '負けず嫌いで明るい。痛みを隠して練習を続けてしまい、休むのが苦手。',
+  careEvents: ['nervous', 'time'],
   symptom: '右足首の痛みと、ぐらつく感じ（捻挫を繰り返している）',
   visitReason: '部活で足首を何度も捻挫し、大会前にどうしても良くしたいと、母親に付き添われて来院した。',
   greeting: [

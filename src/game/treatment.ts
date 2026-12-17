@@ -1,6 +1,7 @@
 /** 施術シミュレーションのルール（画面に依存しない純粋関数）。 */
 import type { Patient, SatisfactionTier, TreatmentOption, Utterance } from '../types/patient';
 import type { Rating } from './analysis';
+import { careAsOption, type CareChoice } from './care';
 
 /** 分析（見立て）の出来が施術の満足度に与える補正。見立てがずれると施術もずれる。 */
 export const ANALYSIS_MODIFIER: Record<Rating, number> = { good: 0, fair: -5, retry: -10 };
@@ -38,7 +39,7 @@ export function canSubmitTreatment(patient: Patient, input: TreatmentInput): boo
 }
 
 export interface TreatmentBreakdownItem {
-  category: '施術の方針' | '患者への声かけ' | '生活アドバイス';
+  category: '施術の方針' | '患者への声かけ' | '生活アドバイス' | '施術中の気配り';
   option: TreatmentOption;
 }
 
@@ -56,6 +57,8 @@ export function evaluateTreatment(
   patient: Patient,
   analysisRating: Rating,
   input: TreatmentInput,
+  /** 施術中の出来事への対応（受診を勧めて施術をしなかったときは空） */
+  care: readonly CareChoice[] = [],
 ): TreatmentResult | null {
   if (!canSubmitTreatment(patient, input)) return null;
   const t = patient.treatment;
@@ -66,6 +69,7 @@ export function evaluateTreatment(
       category: '生活アドバイス' as const,
       option: t.advices.find((o) => o.id === id)!,
     })),
+    ...care.map((c) => ({ category: '施術中の気配り' as const, option: careAsOption(c) })),
   ];
   const analysisModifier = ANALYSIS_MODIFIER[analysisRating];
   const raw = items.reduce((sum, i) => sum + i.option.points, 0) + analysisModifier;

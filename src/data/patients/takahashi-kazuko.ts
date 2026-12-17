@@ -15,6 +15,7 @@ export const takahashiKazuko: Patient = {
   appearance: { skin: '#efd0b6', hair: '#c9c3bb', hairStyle: 'bun', clothes: '#b48f9c' },
   occupation: '主婦（孫の世話をしている）',
   personality: 'おっとりして遠慮がち。人に迷惑をかけるのを嫌う。',
+  careEvents: ['toilet', 'unwell'],
   symptom: '腰の痛みと、両脚のしびれ',
   visitReason: '腰痛は昔からだが、最近は脚がしびれて歩きにくい。娘に勧められて来院した。',
   greeting: [

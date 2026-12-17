@@ -10,6 +10,7 @@ export const satoMisaki: Patient = {
   appearance: { skin: '#f3d9c3', hair: '#3b2a22', hairStyle: 'bob', clothes: '#9fb3a5' },
   occupation: '会社員（経理事務）',
   personality: '几帳面で真面目。遠慮がちで、自分のつらさを控えめに話す傾向がある。',
+  careEvents: ['nervous', 'cold'],
   symptom: '首から肩にかけてのこわばり、重だるさ',
   visitReason: '繁忙期に入って肩の重さが増し、同僚に勧められて初めて鍼灸院に来た。',
   greeting: [

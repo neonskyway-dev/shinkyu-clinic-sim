@@ -80,6 +80,8 @@ export interface TreatmentRecord {
   planId: string;
   communicationId: string;
   adviceIds: string[];
+  /** 施術中の出来事への対応（「出来事id:選択肢id」。古い保存データにはない） */
+  careIds?: string[];
   /** 施術の結果（確定時に記録。ルールを後から変えても過去の結果は変わらない） */
   satisfaction: number;
   /** 受け取った診療報酬 */

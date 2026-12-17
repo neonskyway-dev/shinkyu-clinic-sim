@@ -6,6 +6,7 @@ import { GOAL_DAYS, canBuyUpgrade, extraRevenue, getUpgrade, satisfactionBonus, 
 import { evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
+import { isReferralPlan, parseCare } from '../game/care';
 import { canAsk, canCompleteInterview } from '../game/interview';
 import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, INITIAL_MONEY } from '../game/rules';
 import { SAVE_VERSION, type GameState } from '../types/game';
@@ -16,7 +17,7 @@ export type GameAction =
   | { type: 'askQuestion'; appointmentId: string; questionId: string }
   | { type: 'completeInterview'; appointmentId: string }
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
-  | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[] }
+  | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[]; careIds?: string[] }
   | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId }
   | { type: 'buyUpgrade'; id: UpgradeId }
   | { type: 'endDay' }
@@ -154,7 +155,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!record || !patient || !analysis || state.treatments[action.appointmentId]) return state;
       const input = { planId: action.planId, communicationId: action.communicationId, adviceIds: action.adviceIds };
       const rating = evaluateAnalysis(patient, record.askedQuestionIds, analysis.findingIds, analysis.hypothesisId)?.rating;
-      const result = rating && evaluateTreatment(patient, rating, input);
+      // 施術中の出来事への対応。受診を勧めた（施術をしない）ときはなし
+      const careIds = isReferralPlan(action.planId) ? [] : action.careIds ?? [];
+      const care = careIds.length ? parseCare(patient, action.appointmentId, careIds) : [];
+      if (!care) return state;
+      const result = rating && evaluateTreatment(patient, rating, input, care);
       if (!result) return state;
       // 診療報酬・口コミ・施設ランクを反映する。再診は初診料がなく、来院患者数はここで数える
       const appt = state.appointments.find((a) => a.id === action.appointmentId);
@@ -171,7 +176,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           : {
               score: initialScore(result.satisfaction),
               // 施術を見合わせて受診を勧めた患者は、医療機関へ（再診には来ない）
-              status: input.planId === 'p_refer' ? ('referred' as const) : ('active' as const),
+              status: isReferralPlan(input.planId) ? ('referred' as const) : ('active' as const),
               since: state.day,
             },
       };
@@ -188,6 +193,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             patientId: patient.id,
             ...input,
             adviceIds: [...input.adviceIds],
+            ...(careIds.length ? { careIds: [...careIds] } : {}),
             satisfaction,
             revenue: settled.revenue,
             reviewStars: settled.reviewStars,

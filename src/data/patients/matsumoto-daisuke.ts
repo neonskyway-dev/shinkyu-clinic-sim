@@ -15,6 +15,7 @@ export const matsumotoDaisuke: Patient = {
   appearance: { skin: '#dcb48e', hair: '#3a332e', hairStyle: 'short', clothes: '#5d6d86' },
   occupation: '営業部長',
   personality: '豪快でせっかち。「たいしたことない」と言いがち。',
+  careEvents: ['unwell', 'time'],
   symptom: '左の肩と腕の重さ（本人は肩こりだと思っている）',
   visitReason: '左肩がこって腕まで重い。マッサージでは治らないので鍼を試したい。',
   greeting: [

@@ -15,6 +15,7 @@ export const kobayashiOsamu: Patient = {
   appearance: { skin: '#e0bc98', hair: '#6b6560', hairStyle: 'parted', clothes: '#8c8f7f' },
   occupation: '自営業（印刷店の店主）',
   personality: '真面目で口数は少なめ。「忙しくて」が口ぐせで、自分の不調を後回しにしてきた。',
+  careEvents: ['unwell', 'posture'],
   symptom: '背中（右の肩甲骨の下あたり）の鈍い痛みとだるさ',
   visitReason: '2か月ほど背中の痛みが続き、疲れだと思っていたが良くならず、知人に勧められて来院した。',
   greeting: [
