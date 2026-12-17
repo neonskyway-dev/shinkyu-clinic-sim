@@ -1,15 +1,17 @@
 /**
  * 日の進行のルール（画面に依存しない純粋関数）。
  * 翌日の予約を、来院状況から決める：
- *   1. まだ来ていない新患（登録順）
- *   2. よくなって通院を卒業してから数日たった患者（ふたたび初診として来院。日数は business.ts）
+ *   1. まだ来ていない新患（登録順）と、よくなって通院を卒業してから数日たった患者（ふたたび初診として来院。日数は business.ts）。
+ *      1日に来る人数は、口コミの評判で決まる（rules.ts の newcomerLimit）
+ *   2. 受診を勧めて医療機関で診てもらった患者が、数日後に戻ってくる（再診として通院を再開）
  *   3. 枠が余れば、通院中の患者の再診（回復の遅い順）。経過はこの時点で決まる
+ * 満足できずに通院をやめた患者（dropped）は、もう来ない。
  */
 import { PATIENTS } from '../data/patients';
 import type { Appointment, GameState } from '../types/game';
 import { trendFor } from './checkup';
 import { relapseDays } from './business';
-import { SLOT_TIMES, dailyCapacity } from './rules';
+import { REFERRAL_RETURN_DAYS, SLOT_TIMES, dailyCapacity, newcomerLimit } from './rules';
 
 export interface DayPlan {
   appointments: Appointment[];
@@ -33,19 +35,29 @@ export function planNextDay(state: GameState): DayPlan {
     const pr = state.progress[p.id];
     return pr && pr.status === 'recovered' && day - pr.since >= relapseDays(state.clinic);
   });
-  const newcomers = [...PATIENTS.filter((p) => !seen.has(p.id)), ...relapsed].slice(0, capacity);
+  const newcomers = [...PATIENTS.filter((p) => !seen.has(p.id)), ...relapsed].slice(0, newcomerLimit(state.clinic.review, capacity));
 
+  // 医療機関から戻ってくる患者は、待たせずに先に入れる
+  const back = PATIENTS.filter((p) => {
+    const pr = state.progress[p.id];
+    return pr && pr.status === 'referred' && day - pr.since >= REFERRAL_RETURN_DAYS;
+  }).slice(0, Math.max(0, capacity - newcomers.length));
   const returns = PATIENTS.map((p, order) => ({ p, order, pr: state.progress[p.id] }))
     .filter(({ p, pr }) => pr && pr.status === 'active' && !newcomers.includes(p))
     .sort((x, y) => x.pr!.score - y.pr!.score || x.order - y.order)
-    .slice(0, Math.max(0, capacity - newcomers.length));
+    .slice(0, Math.max(0, capacity - newcomers.length - back.length));
 
   const appointments: Appointment[] = [];
   newcomers.forEach((p, i) => {
     appointments.push({ id: `d${day}-${i + 1}`, patientId: p.id, day, time: SLOT_TIMES[i], status: 'waiting', visit: 'new' });
   });
-  returns.forEach(({ p, pr }, j) => {
+  back.forEach((p, j) => {
     const i = newcomers.length + j;
+    // 医療機関で診てもらって落ち着き、通院を再開する。この日の経過は「変わらない」から始まる
+    appointments.push({ id: `d${day}-${i + 1}`, patientId: p.id, day, time: SLOT_TIMES[i], status: 'waiting', visit: 'return', trend: 'same', afterReferral: true });
+  });
+  returns.forEach(({ p, pr }, j) => {
+    const i = newcomers.length + back.length + j;
     appointments.push({
       id: `d${day}-${i + 1}`,
       patientId: p.id,

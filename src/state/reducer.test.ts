@@ -8,7 +8,7 @@ const PATIENTS_COUNT = PATIENTS.length;
 import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
 import { bestQuestionOrder, interviewBudget } from '../game/interview';
-import { evaluateCheckup, type PolicyId } from '../game/checkup';
+import { evaluateCheckup, trendFor, type PolicyId } from '../game/checkup';
 import { SAVE_VERSION, type Trend } from '../types/game';
 
 const BEST_POLICY: Record<Trend, PolicyId> = { better: 'space', same: 'continue', worse: 'refer' };
@@ -330,12 +330,15 @@ describe('全患者の通しプレイ', () => {
     expect(s.clinic.rankLevel).toBe(3);
   });
 
-  it('最悪の選択なら、全員が低評価で、ランクは上がらず新患しか来ない', () => {
+  it('最悪の選択なら、全員が低評価で、ランクは上がらず、新しい患者も1日1人しか来ない', () => {
     const s = playDays(3, 'worst');
     expect(Object.values(s.treatments).every((t) => t.satisfaction < 55)).toBe(true);
     expect(s.clinic.rankLevel).toBe(1);
     expect(s.clinic.review.average).toBeLessThan(2.5);
-    expect(s.appointments.filter((a) => a.day === 2)).toHaveLength(dailyCapacity(1));
+    expect(s.appointments.filter((a) => a.day === 2)).toHaveLength(1);
+    // 満足できなかった患者は通院をやめ、再診に来ない
+    expect(Object.values(s.progress).every((p) => p.status === 'dropped')).toBe(true);
+    expect(s.appointments.some((a) => a.visit === 'return')).toBe(false);
   });
 });
 
@@ -499,5 +502,31 @@ describe('再診の施術中の気配り', () => {
     expect(refer.careIds).toBeUndefined();
     // 不正な値は受け付けない
     expect(gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'continue', careIds: ['nope:x'] })).toBe(s);
+  });
+});
+
+describe('通院をやめる・医療機関から戻る', () => {
+  it('受診を勧めた患者は、数日後に戻ってきて通院を再開し、危険な兆候は医療機関で対応済みになる', () => {
+    // 新患を全員最良で診る（危険な兆候のある患者には受診を勧める）
+    let s = playDays(1, 'best');
+    const referred = () => Object.entries(s.progress).filter(([, p]) => p.status === 'referred').map(([id]) => id);
+    for (let i = 0; i < 12 && !referred().length; i++) {
+      s = gameReducer(s, { type: 'endDay' });
+      s = playToday(s, 'best');
+    }
+    const id = referred()[0];
+    expect(id).toBeDefined();
+    expect(getPatient(id)!.redFlag).toBe(true);
+    let back;
+    for (let i = 0; i < 10 && !back; i++) {
+      s = gameReducer(s, { type: 'endDay' });
+      back = s.appointments.find((a) => a.day === s.day && a.patientId === id);
+      if (!back) s = playToday(s, 'best');
+    }
+    expect(back).toMatchObject({ visit: 'return', afterReferral: true, trend: 'same' });
+    s = playToday(s, 'best');
+    expect(s.progress[id]).toMatchObject({ status: 'active', cleared: true });
+    // 対応済みなので、もう「必ず悪くなる」ことはない
+    expect(trendFor(getPatient(id)!, { ...s.progress[id], score: 90 }, s.day + 1)).not.toBe('worse');
   });
 });

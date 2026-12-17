@@ -8,7 +8,7 @@ import { todaysAppointments } from './day';
 /** 何日目の終わりで、経営の成績が出るか */
 export const GOAL_DAYS = 30;
 /** 1日の固定費（家賃・光熱費など） */
-export const RENT_PER_DAY = 12_000;
+export const RENT_PER_DAY = 13_000;
 /** 患者1人あたりの消耗品費（使い捨ての備品・タオルのクリーニングなど） */
 export const SUPPLY_PER_PATIENT = 500;
 
@@ -27,10 +27,10 @@ export interface Upgrade {
 }
 
 export const UPGRADES: readonly Upgrade[] = [
-  { id: 'waiting', label: '待合室の改装', description: '居心地のよい待合室に。患者の満足度 +4', cost: 80_000 },
+  { id: 'waiting', label: '待合室の改装', description: '居心地のよい待合室に。患者の満足度 +4', cost: 40_000 },
   { id: 'shop', label: 'セルフケア用品コーナー', description: '温熱グッズなどを販売。1人あたりの売上 +¥800', cost: 60_000 },
   { id: 'web', label: 'ホームページ開設', description: '予約が取りやすくなり、通院を卒業した患者がまた来るまでの日数が 4日→2日 に', cost: 50_000 },
-  { id: 'staff', label: '受付スタッフを雇う', description: '1日の受け入れ +1、待ち時間が減り満足度 +3。日給 ¥5,000', cost: 20_000, daily: 5_000, minRank: 2 },
+  { id: 'staff', label: '受付スタッフを雇う', description: '1日の受け入れ +1、待ち時間が減り満足度 +3。日給 ¥3,000', cost: 20_000, daily: 3_000, minRank: 2 },
   { id: 'bed2', label: '施術ベッドの増設', description: '1日の受け入れ +1', cost: 100_000, minRank: 3 },
 ];
 
@@ -109,7 +109,7 @@ export function finalResult(state: GameState, initialMoney: number): FinalResult
     state.clinic.review.average * 6 +
     state.clinic.rankLevel * 5 +
     Math.min(15, state.clinic.totalPatients / 4);
-  const grade: Grade = score >= 80 ? 'S' : score >= 62 ? 'A' : score >= 45 ? 'B' : 'C';
+  const grade: Grade = score >= 80 ? 'S' : score >= 55 ? 'A' : score >= 40 ? 'B' : 'C';
   const title = {
     S: '地域でいちばん信頼される鍼灸院',
     A: '患者に愛される人気の鍼灸院',

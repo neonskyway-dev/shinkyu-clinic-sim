@@ -42,9 +42,10 @@ export function wobble(patientId: string, day: number): number {
   return (Math.abs(h) % 31) - 15;
 }
 
-/** 再診の日の経過。危険な兆候のある患者は、受診しないままだと悪くなる。 */
+/** 再診の日の経過。危険な兆候のある患者は、医療機関で診てもらうまでは悪くなる。 */
 export function trendFor(patient: Patient, progress: PatientProgress, day: number): Trend {
-  if (patient.redFlag) return 'worse';
+  // 医療機関で診てもらう前は、受診しないままなので悪くなる
+  if (patient.redFlag && !progress.cleared) return 'worse';
   const v = progress.score + wobble(patient.id, day);
   return v >= 60 ? 'better' : v >= 25 ? 'same' : 'worse';
 }

@@ -72,3 +72,27 @@ export function getRank(level: number): FacilityRank {
 export function getNextRank(level: number): FacilityRank | undefined {
   return FACILITY_RANKS.find((r) => r.level === level + 1);
 }
+
+/**
+ * 通院を続けてくれるか。満足度が「あまり満足できなかった」（55 未満）だと、次の予約を入れずに通院をやめる。
+ * ※ 施術の質が、収入にそのまま返ってくるようにするためのルール。
+ */
+export const DROPOUT_BELOW = 55;
+export function keepsComing(satisfaction: number): boolean {
+  return satisfaction >= DROPOUT_BELOW;
+}
+
+/** 受診を勧めた患者が、医療機関で診てもらってから戻ってくるまでの日数 */
+export const REFERRAL_RETURN_DAYS = 5;
+/** 医療機関から戻ってきたときの回復の度合い（0〜100） */
+export const REFERRAL_RESTART_SCORE = 35;
+
+/**
+ * 1日に来る新しい患者の数の上限。口コミの評判がよいほど、新しい患者が来る。
+ * まだ口コミがないうちは、枠いっぱいまで来る。
+ */
+export function newcomerLimit(review: { average: number; count: number }, capacity: number): number {
+  if (review.count === 0 || review.average >= 4.0) return capacity;
+  if (review.average >= 3.0) return Math.min(capacity, 2);
+  return Math.min(capacity, 1);
+}

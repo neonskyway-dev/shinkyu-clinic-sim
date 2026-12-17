@@ -3,7 +3,8 @@ import { getPatient } from '../data/patients';
 import { POLICIES, checkupLines, evaluateCheckup, trendFor, type PolicyId } from '../game/checkup';
 import { reviewComment } from '../game/economy';
 import { formatMoney } from '../game/format';
-import { getRank } from '../game/rules';
+import { getRank, keepsComing } from '../game/rules';
+import { satisfactionBonus } from '../game/business';
 import { useGame } from '../state/GameContext';
 import type { Utterance } from '../types/patient';
 import { Face } from './Face';
@@ -20,6 +21,20 @@ interface Line {
 
 const CHAR_MS = 32;
 const toLines = (us: Utterance[]): Line[] => us.map((u) => ({ kind: 'patient', text: u.text, manner: u.manner }));
+
+/** 受診を勧めて医療機関で診てもらった患者が、はじめて戻ってきた日のあいさつ。 */
+function afterReferralLines(redFlag: boolean): Line[] {
+  return redFlag
+    ? [
+        { kind: 'patient', text: '先生に勧められて、病院で診てもらいました。', manner: 'ほっとした表情で' },
+        { kind: 'patient', text: '向こうで治療を受けて、だいぶ落ち着いたんです。主治医の先生にも、こちらに通っていいと言われました。' },
+        { kind: 'patient', text: 'あのとき言ってもらえて、本当によかったです。' },
+      ]
+    : [
+        { kind: 'patient', text: '病院で診てもらったら、大きな問題はないそうです。', manner: 'ほっとした表情で' },
+        { kind: 'patient', text: '安心しました。また、こちらでお願いします。' },
+      ];
+}
 
 /**
  * 再診：患者の経過の報告を聞き、方針を選ぶ。
@@ -40,8 +55,12 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
   const [queue, setQueue] = useState<Line[]>(() =>
     patient
       ? [
-          { kind: 'patient', text: 'こんにちは。前回はありがとうございました。', manner: undefined },
-          ...toLines(checkupLines(patient, trend, appt?.day ?? 1)),
+          ...(appt?.afterReferral
+            ? afterReferralLines(!!patient.redFlag)
+            : [
+                { kind: 'patient' as const, text: 'こんにちは。前回はありがとうございました。' },
+                ...toLines(checkupLines(patient, trend, appt?.day ?? 1)),
+              ]),
         ]
       : [],
   );
@@ -118,7 +137,8 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
     const policy = POLICIES.find((p) => p.id === policyId)!;
     const result = evaluateCheckup(trend, policyId);
     const care = parseCare(patient, appointmentId, careIds, 'return') ?? [];
-    const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care)));
+    // 満足度は reducer と同じ計算（設備の上乗せも含む）
+    const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic)));
     if (result.revenue > 0) window.setTimeout(() => sfx.coin(), 250);
     if (result.fit === 'best') window.setTimeout(() => sfx.fanfare(), 600);
     dispatch({ type: 'completeCheckup', appointmentId, policyId, careIds });
@@ -126,7 +146,9 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
     const money = result.revenue > 0 ? `診療報酬 +${formatMoney(result.revenue)}（再診：施術料）` : '施術を見合わせたため、診療報酬はありません';
     lines.push({ kind: 'note', text: `${money}　口コミ「${reviewComment(patient, satisfaction)}」` });
     if (result.next === 'recovered') lines.push({ kind: 'note', text: `${patient.name}さんは、通院を卒業しました。` });
-    if (result.next === 'referred') lines.push({ kind: 'note', text: `${patient.name}さんは、医療機関で診てもらうことになりました。` });
+    if (result.next === 'referred') lines.push({ kind: 'note', text: `${patient.name}さんは、医療機関で診てもらうことになりました。落ち着いたら、また来院する予定です。` });
+    if (result.next === 'active' && !keepsComing(satisfaction))
+      lines.push({ kind: 'note', text: `${patient.name}さんは、次の予約を入れずに帰っていきました。あまり満足できず、通院をやめてしまったようです。` });
     setQueue(lines);
     setIndex(0);
     setShown(0);

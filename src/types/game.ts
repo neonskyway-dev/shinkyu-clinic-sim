@@ -46,6 +46,8 @@ export interface Appointment {
   visit: VisitType;
   /** 再診のみ：その日の経過（画面には出さず、患者の話から読み取る） */
   trend?: Trend;
+  /** 再診のみ：医療機関で診てもらったあと、はじめて戻ってきた日 */
+  afterReferral?: boolean;
 }
 
 export type Trend = 'better' | 'same' | 'worse';
@@ -54,10 +56,12 @@ export type Trend = 'better' | 'same' | 'worse';
 export interface PatientProgress {
   /** 0〜100。高いほど回復している */
   score: number;
-  /** active＝通院中 / recovered＝よくなって卒業 / referred＝医療機関へ */
-  status: 'active' | 'recovered' | 'referred';
+  /** active＝通院中 / recovered＝よくなって卒業 / referred＝医療機関へ / dropped＝満足できず通院をやめた */
+  status: 'active' | 'recovered' | 'referred' | 'dropped';
   /** 状態が変わった日 */
   since: number;
+  /** 受診を勧めて医療機関で診てもらい、通院を再開した（危険な兆候は医療機関で対応済み） */
+  cleared?: boolean;
 }
 
 /** 患者ごとの問診の進み具合。会話ログは質問 id の並びから復元する。 */

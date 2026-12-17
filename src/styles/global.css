@@ -1663,3 +1663,4 @@ button {
   .ts__patient.is-sleeping, .ts__zzz i, .ts__react { animation: none; }
   .ts__zzz i, .ts__react { opacity: 1; }
 }
+.settle__dropped { color: var(--terracotta, #a0553a); font-weight: 600; }

@@ -1,6 +1,7 @@
 import { reviewComment, reviewerLabel } from '../game/economy';
 import { formatMoney } from '../game/format';
-import { FEES, getRank } from '../game/rules';
+import { FEES, getRank, keepsComing } from '../game/rules';
+import { isReferralPlan } from '../game/care';
 import type { TreatmentRecord, VisitType } from '../types/game';
 import type { Patient } from '../types/patient';
 import { ReviewStars } from './ReviewStars';
@@ -25,6 +26,11 @@ export function SettlementCard({
   }, [record]);
   const rankedUp = record.rankAfter > record.rankBefore;
   const rank = getRank(record.rankAfter);
+  const next = isReferralPlan(record.planId)
+    ? { kind: 'referred', text: '医療機関で診てもらってから、また来院する予定です。' }
+    : keepsComing(record.satisfaction)
+      ? { kind: 'active', text: '次回の予約が入りました。' }
+      : { kind: 'dropped', text: `次の予約は入れずに帰っていきました。あまり満足できなかったため、${patient.name.split(' ')[0]}さんは通院をやめてしまいました。` };
   return (
     <section className="panel celebrate" aria-labelledby="settle-title">
       {rankedUp && <Confetti count={48} />}
@@ -48,6 +54,10 @@ export function SettlementCard({
             <span className="stars-pop"><ReviewStars average={record.reviewStars} count={1} /></span>
             <p className="settle__comment">「{reviewComment(patient, record.satisfaction)}」</p>
           </dd>
+        </div>
+        <div>
+          <dt>次の来院</dt>
+          <dd className={next.kind === 'dropped' ? 'settle__dropped' : undefined}>{next.text}</dd>
         </div>
       </dl>
 

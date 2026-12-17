@@ -8,7 +8,7 @@ import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
 import { careModifier, isReferralPlan, parseCare } from '../game/care';
 import { canAsk, canCompleteInterview } from '../game/interview';
-import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, INITIAL_MONEY } from '../game/rules';
+import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, INITIAL_MONEY, REFERRAL_RESTART_SCORE, keepsComing } from '../game/rules';
 import { SAVE_VERSION, type GameState } from '../types/game';
 
 export type GameAction =
@@ -176,8 +176,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ? { ...prev, score: Math.min(100, prev.score + 10) }
           : {
               score: initialScore(result.satisfaction),
-              // 施術を見合わせて受診を勧めた患者は、医療機関へ（再診には来ない）
-              status: isReferralPlan(input.planId) ? ('referred' as const) : ('active' as const),
+              // 施術を見合わせて受診を勧めた患者は、医療機関へ（診てもらったあと戻ってくる）。
+              // 満足できなかった患者は、次の予約を入れずに通院をやめる
+              status: isReferralPlan(input.planId) ? ('referred' as const) : keepsComing(satisfaction) ? ('active' as const) : ('dropped' as const),
               since: state.day,
             },
       };
@@ -220,6 +221,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic)));
       const revenue = result.revenue > 0 ? result.revenue + extraRevenue(state.clinic) : 0;
       const settled = settleTreatment(before, satisfaction, revenue);
+      // 通院を続ける方針でも、満足できなかった患者は通院をやめる
+      const next = result.next === 'active' && !keepsComing(satisfaction) ? 'dropped' : result.next;
       return {
         ...state,
         clinic: settled.clinic,
@@ -242,9 +245,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         progress: {
           ...state.progress,
           [patient.id]: {
-            score: Math.max(0, Math.min(100, prev.score + result.scoreDelta)),
-            status: result.next,
-            since: result.next === prev.status ? prev.since : state.day,
+            // 医療機関から戻ってきた日は、回復の度合いを仕切り直す
+            score: Math.max(0, Math.min(100, (appt.afterReferral ? REFERRAL_RESTART_SCORE : prev.score) + result.scoreDelta)),
+            status: next,
+            since: next === prev.status ? prev.since : state.day,
+            ...(prev.cleared || appt.afterReferral ? { cleared: true } : {}),
           },
         },
       };
