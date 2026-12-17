@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARE_EVENTS } from '../data/careEvents';
 import { PATIENTS } from '../data/patients';
-import { CARE_EVENT_COUNT, careEventsFor, careKey, careModifier, isReferralPlan, parseCare } from './care';
+import { CARE_EVENT_COUNT, RETURN_CARE_EVENT_COUNT, careEventsFor, careKey, careModifier, isReferralPlan, parseCare } from './care';
 
 describe('施術中の出来事', () => {
   it('出来事ごとに、良い対応（加点）と悪い対応（減点）が1つ以上ある', () => {
@@ -41,5 +41,19 @@ describe('施術中の出来事', () => {
   it('受診を勧める方針では、施術中の場面はない', () => {
     expect(isReferralPlan('p_refer')).toBe(true);
     expect(isReferralPlan('p_balance')).toBe(false);
+  });
+
+  it('再診は出来事が1つで、予約ごとに違う出来事が起こりうる', () => {
+    const p = PATIENTS[0];
+    const ids = new Set<string>();
+    for (let d = 2; d <= 20; d++) {
+      const ev = careEventsFor(p, `d${d}-1`, 'return');
+      expect(ev).toHaveLength(RETURN_CARE_EVENT_COUNT);
+      ids.add(ev[0].id);
+    }
+    expect(ids.size).toBeGreaterThan(3);
+    const [e] = careEventsFor(p, 'd5-2', 'return');
+    expect(parseCare(p, 'd5-2', [careKey(e.id, e.options[0].id)], 'return')).not.toBeNull();
+    expect(parseCare(p, 'd5-2', [careKey(e.id, e.options[0].id)], 'new')).toBeNull();
   });
 });

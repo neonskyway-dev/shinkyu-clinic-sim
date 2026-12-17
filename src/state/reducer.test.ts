@@ -479,3 +479,25 @@ describe('施術中の気配り', () => {
     expect(s.treatments[appt]).toBeUndefined();
   });
 });
+
+describe('再診の施術中の気配り', () => {
+  it('施術をする方針では気配りが満足度に入り、受診を勧めた日は入らない', async () => {
+    const { careEventsFor, careKey } = await import('../game/care');
+    const s = playUntilReturns();
+    const ret = s.appointments.filter((a) => a.day === s.day)[0];
+    const p = getPatient(ret.patientId)!;
+    const [e] = careEventsFor(p, ret.id, 'return');
+    const best = [...e.options].sort((x, y) => y.points - x.points)[0];
+    const worst = [...e.options].sort((x, y) => x.points - y.points)[0];
+    const plain = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'continue' }).treatments[ret.id];
+    const good = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'continue', careIds: [careKey(e.id, best.id)] }).treatments[ret.id];
+    const bad = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'continue', careIds: [careKey(e.id, worst.id)] }).treatments[ret.id];
+    expect(good.careIds).toEqual([careKey(e.id, best.id)]);
+    expect(good.satisfaction).toBeGreaterThanOrEqual(plain.satisfaction);
+    expect(bad.satisfaction).toBeLessThan(plain.satisfaction);
+    const refer = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'refer', careIds: [careKey(e.id, worst.id)] }).treatments[ret.id];
+    expect(refer.careIds).toBeUndefined();
+    // 不正な値は受け付けない
+    expect(gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: 'continue', careIds: ['nope:x'] })).toBe(s);
+  });
+});

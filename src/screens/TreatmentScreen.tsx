@@ -54,7 +54,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
         planId: saved.planId,
         communicationId: saved.communicationId,
         adviceIds: saved.adviceIds,
-      }, parseCare(patient, appointmentId, saved.careIds ?? []) ?? [])
+      }, parseCare(patient, appointmentId, saved.careIds ?? [], visit) ?? [])
     : null;
 
   // 施術をする方針なら、施術中の場面を見せてから確定する。受診を勧める方針は施術をしないので、すぐ確定
@@ -72,7 +72,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   return (
     <>
       <AppHeader clinicName={state.clinic.name} day={state.day} onBack={goHome} />
-      {playing && !saved && <TreatmentScene patient={patient} appointmentId={appointmentId} onDone={finishScene} />}
+      {playing && !saved && <TreatmentScene patient={patient} appointmentId={appointmentId} visit={visit} onDone={finishScene} />}
       <main className="page analysis">
         <SceneBanner
           area="bed"

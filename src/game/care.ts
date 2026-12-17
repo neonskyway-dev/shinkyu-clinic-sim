@@ -3,8 +3,11 @@ import { CARE_EVENTS, type CareEvent, type CareOption } from '../data/careEvents
 import type { Patient } from '../types/patient';
 import { stableShuffle } from './shuffle';
 
-/** 1回の施術で起こる出来事の数 */
+/** 1回の施術で起こる出来事の数（初診）。再診は毎日のように来るので、短く1つ */
 export const CARE_EVENT_COUNT = 2;
+export const RETURN_CARE_EVENT_COUNT = 1;
+
+export type Visit = 'new' | 'return';
 
 const byId = new Map(CARE_EVENTS.map((e) => [e.id, e]));
 
@@ -17,9 +20,15 @@ export function isReferralPlan(planId: string): boolean {
   return planId === 'p_refer';
 }
 
-/** この予約の施術中に起こる出来事。患者データの指定があればそれを、なければ予約ごとに決まった組み合わせ。 */
-export function careEventsFor(patient: Patient, appointmentId: string): CareEvent[] {
-  const ids = patient.careEvents ?? stableShuffle(CARE_EVENTS, `${appointmentId}:care`).map((e) => e.id);
+/**
+ * この予約の施術中に起こる出来事。
+ * 初診は患者データの指定（なければ予約ごとに決まった組み合わせ）。
+ * 再診は来るたびに違う出来事が1つ起こる（予約ごとに決まるので、読み直しても変わらない）。
+ */
+export function careEventsFor(patient: Patient, appointmentId: string, visit: Visit = 'new'): CareEvent[] {
+  const shuffled = stableShuffle(CARE_EVENTS, `${appointmentId}:care`).map((e) => e.id);
+  if (visit === 'return') return shuffled.slice(0, RETURN_CARE_EVENT_COUNT).map((id) => byId.get(id)!);
+  const ids = patient.careEvents ?? shuffled;
   return ids.slice(0, CARE_EVENT_COUNT).map((id) => byId.get(id)!).filter(Boolean);
 }
 
@@ -34,8 +43,8 @@ export interface CareChoice {
 }
 
 /** 保存した選択を読み戻す。不正な値は null。 */
-export function parseCare(patient: Patient, appointmentId: string, careIds: readonly string[]): CareChoice[] | null {
-  const events = careEventsFor(patient, appointmentId);
+export function parseCare(patient: Patient, appointmentId: string, careIds: readonly string[], visit: Visit = 'new'): CareChoice[] | null {
+  const events = careEventsFor(patient, appointmentId, visit);
   if (careIds.length !== events.length) return null;
   const out: CareChoice[] = [];
   for (let i = 0; i < events.length; i++) {

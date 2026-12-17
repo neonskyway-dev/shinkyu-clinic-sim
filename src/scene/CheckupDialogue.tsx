@@ -9,6 +9,8 @@ import type { Utterance } from '../types/patient';
 import { Face } from './Face';
 import { sfx } from '../audio/sfx';
 import { moodOf, type Mood } from './expression';
+import { TreatmentScene } from './TreatmentScene';
+import { careModifier, parseCare } from '../game/care';
 
 interface Line {
   kind: 'doctor' | 'patient' | 'note';
@@ -45,7 +47,9 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
   );
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(0);
-  const [phase, setPhase] = useState<'report' | 'menu' | 'after'>('report');
+  // report＝経過を聞く / menu＝方針を選ぶ / pre＝ベッドへ案内 / scene＝施術中の場面 / after＝結果
+  const [phase, setPhase] = useState<'report' | 'menu' | 'pre' | 'scene' | 'after'>('report');
+  const [pending, setPending] = useState<PolicyId | null>(null);
   const [mood, setMood] = useState<Mood>('normal');
   const [lineNo, setLineNo] = useState(0);
 
@@ -68,13 +72,15 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
   }, [line]);
 
   const advance = useCallback(() => {
-    if (menu || !line) return;
+    if (menu || phase === 'scene' || !line) return;
     if (shown < length) return setShown(length);
     if (index < queue.length - 1) {
       setIndex(index + 1);
       setShown(0);
     } else if (phase === 'report') {
       setPhase('menu');
+    } else if (phase === 'pre') {
+      setPhase('scene');
     } else {
       onClose();
     }
@@ -85,7 +91,7 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         advance();
-      } else if (e.key === 'Escape' && phase !== 'after') onClose();
+      } else if (e.key === 'Escape' && (phase === 'report' || phase === 'menu')) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -93,16 +99,32 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
 
   if (!appt || !patient) return null;
 
+  // 施術をする方針なら、ベッドへ案内して施術中の場面へ。受診を勧める方針は施術をしないので、すぐ結果へ
   const choose = (policyId: PolicyId) => {
     const policy = POLICIES.find((p) => p.id === policyId)!;
-    const result = evaluateCheckup(trend, policyId);
     sfx.select();
+    if (policyId === 'refer') return finish(policyId, []);
+    setPending(policyId);
+    setQueue([
+      { kind: 'doctor', text: policy.line },
+      { kind: 'doctor', text: 'では、ベッドのほうへどうぞ。' },
+    ]);
+    setIndex(0);
+    setShown(0);
+    setPhase('pre');
+  };
+
+  const finish = (policyId: PolicyId, careIds: string[]) => {
+    const policy = POLICIES.find((p) => p.id === policyId)!;
+    const result = evaluateCheckup(trend, policyId);
+    const care = parseCare(patient, appointmentId, careIds, 'return') ?? [];
+    const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care)));
     if (result.revenue > 0) window.setTimeout(() => sfx.coin(), 250);
     if (result.fit === 'best') window.setTimeout(() => sfx.fanfare(), 600);
-    dispatch({ type: 'completeCheckup', appointmentId, policyId });
-    const lines: Line[] = [{ kind: 'doctor', text: policy.line }, ...toLines(result.reaction)];
+    dispatch({ type: 'completeCheckup', appointmentId, policyId, careIds });
+    const lines: Line[] = [...(careIds.length ? [] : [{ kind: 'doctor' as const, text: policy.line }]), ...toLines(result.reaction)];
     const money = result.revenue > 0 ? `診療報酬 +${formatMoney(result.revenue)}（再診：施術料）` : '施術を見合わせたため、診療報酬はありません';
-    lines.push({ kind: 'note', text: `${money}　口コミ「${reviewComment(patient, result.satisfaction)}」` });
+    lines.push({ kind: 'note', text: `${money}　口コミ「${reviewComment(patient, satisfaction)}」` });
     if (result.next === 'recovered') lines.push({ kind: 'note', text: `${patient.name}さんは、通院を卒業しました。` });
     if (result.next === 'referred') lines.push({ kind: 'note', text: `${patient.name}さんは、医療機関で診てもらうことになりました。` });
     setQueue(lines);
@@ -117,6 +139,10 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
 
   const speaker = line?.kind === 'doctor' ? 'doctor' : 'patient';
   const speakerName = line?.kind === 'doctor' ? '院長' : line?.kind === 'note' ? '' : patient.name;
+
+  if (phase === 'scene' && pending) {
+    return <TreatmentScene patient={patient} appointmentId={appointmentId} visit="return" onDone={(ids) => finish(pending, ids)} />;
+  }
 
   return (
     <div className="dlg" role="dialog" aria-label={`${patient.name}様の再診`}>

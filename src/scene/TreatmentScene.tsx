@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sfx } from '../audio/sfx';
 import type { CareEvent, CareMood, CareOption } from '../data/careEvents';
-import { careEventsFor, careKey } from '../game/care';
+import { careEventsFor, careKey, type Visit } from '../game/care';
 import treatView from '../data/treatView.json';
 import type { Patient } from '../types/patient';
 
@@ -39,6 +39,8 @@ function patientExpr(mood: PatientMood, talking: boolean, mouth: boolean): strin
 interface Props {
   patient: Patient;
   appointmentId: string;
+  /** 初診か再診か（再診は出来事が1つの短い施術） */
+  visit?: Visit;
   /** 施術を終えたら、出来事への対応（「出来事id:選択肢id」）を返す */
   onDone: (careIds: string[]) => void;
 }
@@ -48,10 +50,12 @@ interface Props {
  * 施術中に起こる出来事（寒い・不安・気分が悪い など）への対応を選ぶ。
  * 手技そのもの（どこに・どのように）は描かず、扱わない。
  */
-export function TreatmentScene({ patient, appointmentId, onDone }: Props) {
-  const events = useMemo(() => careEventsFor(patient, appointmentId), [patient, appointmentId]);
+export function TreatmentScene({ patient, appointmentId, visit = 'new', onDone }: Props) {
+  const events = useMemo(() => careEventsFor(patient, appointmentId, visit), [patient, appointmentId, visit]);
   const [beats, setBeats] = useState<Beat[]>(() => [
-    { kind: 'line', who: 'doctor', text: `${patient.name.split(' ')[0]}さん、楽にしていてくださいね。では、始めます。`, mood: 'normal' },
+    { kind: 'line', who: 'doctor', text: visit === 'return'
+        ? `${patient.name.split(' ')[0]}さん、今日もよろしくお願いします。楽にしていてくださいね。`
+        : `${patient.name.split(' ')[0]}さん、楽にしていてくださいね。では、始めます。`, mood: 'normal' },
     ...events.flatMap((e: CareEvent, i): Beat[] => [
       { kind: 'relax' },
       { kind: 'line', who: 'patient', text: e.line.text, manner: e.line.manner, mood: e.mood },

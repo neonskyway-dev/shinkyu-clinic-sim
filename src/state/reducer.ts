@@ -6,7 +6,7 @@ import { GOAL_DAYS, canBuyUpgrade, extraRevenue, getUpgrade, satisfactionBonus, 
 import { evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
-import { isReferralPlan, parseCare } from '../game/care';
+import { careModifier, isReferralPlan, parseCare } from '../game/care';
 import { canAsk, canCompleteInterview } from '../game/interview';
 import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, INITIAL_MONEY } from '../game/rules';
 import { SAVE_VERSION, type GameState } from '../types/game';
@@ -18,7 +18,7 @@ export type GameAction =
   | { type: 'completeInterview'; appointmentId: string }
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
   | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[]; careIds?: string[] }
-  | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId }
+  | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId; careIds?: string[] }
   | { type: 'buyUpgrade'; id: UpgradeId }
   | { type: 'endDay' }
   | { type: 'resetGame' };
@@ -157,7 +157,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const rating = evaluateAnalysis(patient, record.askedQuestionIds, analysis.findingIds, analysis.hypothesisId)?.rating;
       // 施術中の出来事への対応。受診を勧めた（施術をしない）ときはなし
       const careIds = isReferralPlan(action.planId) ? [] : action.careIds ?? [];
-      const care = careIds.length ? parseCare(patient, action.appointmentId, careIds) : [];
+      const visit = state.appointments.find((a) => a.id === action.appointmentId)?.visit ?? 'new';
+      const care = careIds.length ? parseCare(patient, action.appointmentId, careIds, visit) : [];
       if (!care) return state;
       const result = rating && evaluateTreatment(patient, rating, input, care);
       if (!result) return state;
@@ -211,8 +212,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!appt || !patient || !prev || appt.visit !== 'return' || appt.status === 'treated' || state.treatments[appt.id]) return state;
       const trend = appt.trend ?? trendFor(patient, prev, appt.day);
       const result = evaluateCheckup(trend, action.policyId);
+      // 施術をした日は、施術中の気配りも満足度に入る（受診を勧めた日は施術をしない）
+      const careIds = action.policyId === 'refer' ? [] : action.careIds ?? [];
+      const care = careIds.length ? parseCare(patient, appt.id, careIds, 'return') : [];
+      if (!care) return state;
       const before = { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 };
-      const satisfaction = Math.min(100, result.satisfaction + satisfactionBonus(state.clinic));
+      const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic)));
       const revenue = result.revenue > 0 ? result.revenue + extraRevenue(state.clinic) : 0;
       const settled = settleTreatment(before, satisfaction, revenue);
       return {
@@ -226,6 +231,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             planId: `checkup:${action.policyId}`,
             communicationId: '',
             adviceIds: [],
+            ...(careIds.length ? { careIds: [...careIds] } : {}),
             satisfaction,
             revenue: settled.revenue,
             reviewStars: settled.reviewStars,
