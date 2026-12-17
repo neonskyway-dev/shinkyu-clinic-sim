@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
  * 会話の選択肢の一覧。枠より長いときは、下に「ほかにも あと○つ」を出して、
  * スクロールできることに気づけるようにする（押すと下へ送る）。
  */
-export function ChoiceList({ children, count }: { children: ReactNode; count: number }) {
+export function ChoiceList({ children, count, className = 'dlg__choices' }: { children: ReactNode; count: number; className?: string }) {
   const ref = useRef<HTMLUListElement>(null);
   const [hidden, setHidden] = useState(0);
 
@@ -39,7 +39,7 @@ export function ChoiceList({ children, count }: { children: ReactNode; count: nu
 
   return (
     <>
-      <ul className="dlg__choices" ref={ref} onScroll={measure}>
+      <ul className={className} ref={ref} onScroll={measure}>
         {children}
       </ul>
       {hidden > 0 && (

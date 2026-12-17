@@ -299,14 +299,16 @@ export class SceneEngine {
   /** 今映している範囲（背景画像の座標）。 */
   viewport(): { x: number; y: number; w: number; h: number } {
     const w = VIEW.imgW / this.zoom;
-    return { x: this.view.x, y: this.view.y, w, h: Math.min(VIEW.imgH, w / this.aspect) };
+    // 表示が背景より縦長のとき（スマホの縦向きなど）は、背景の上下に帯をつけて全体を映す
+    return { x: this.view.x, y: this.view.y, w, h: w / this.aspect };
   }
 
   private followDoctor(snap: boolean): void {
     const { w, h } = this.viewport();
     const s = worldToScreen(this.doctor.pos.x, this.doctor.pos.y, 0.6);
     const tx = Math.min(VIEW.imgW - w, Math.max(0, s.x - w / 2));
-    const ty = Math.min(VIEW.imgH - h, Math.max(0, s.y - h / 2));
+    // 縦が余るときは、上の帯を少なめ・下の帯（会話や操作ボタンの場所）を多めにする
+    const ty = h >= VIEW.imgH ? -(h - VIEW.imgH) * 0.38 : Math.min(VIEW.imgH - h, Math.max(0, s.y - h / 2));
     const f = snap ? 1 : 0.12;
     this.view = { x: this.view.x + (tx - this.view.x) * f, y: this.view.y + (ty - this.view.y) * f };
   }
@@ -315,6 +317,16 @@ export class SceneEngine {
   draw(ctx: CanvasRenderingContext2D, canvasWidth: number): void {
     this.followDoctor(false);
     const z = canvasWidth / this.viewport().w;
+    if (this.view.y < 0) {
+      // 背景の上下の帯（木の壁の色）
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const g = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
+      g.addColorStop(0, '#6b4f36');
+      g.addColorStop(0.5, '#8a6a4a');
+      g.addColorStop(1, '#5a4130');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    }
     ctx.setTransform(z, 0, 0, z, -this.view.x * z, -this.view.y * z);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.assets.background, 0, 0, VIEW.imgW, VIEW.imgH);

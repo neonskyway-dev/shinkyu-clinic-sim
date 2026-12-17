@@ -2,6 +2,9 @@ import { UPGRADES, canBuyUpgrade, hasUpgrade } from '../game/business';
 import { formatMoney } from '../game/format';
 import { useGame } from '../state/GameContext';
 
+/** 設備ごとの絵（見た目だけ。データとは分けておく） */
+const ICONS: Record<string, string> = { waiting: '🛋️', shop: '🧴', web: '💻', staff: '🙋', bed2: '🛏️' };
+
 /** 設備投資・スタッフの雇用。 */
 export function UpgradeShop() {
   const { state, dispatch } = useGame();
@@ -18,7 +21,8 @@ export function UpgradeShop() {
           const lockedRank = clinic.rankLevel < (u.minRank ?? 1);
           return (
             <li key={u.id} className={`shop__item${owned ? ' is-owned' : ''}`}>
-              <div>
+              <span className="shop__icon" aria-hidden="true">{ICONS[u.id] ?? '🛠️'}</span>
+              <div className="shop__info">
                 <p className="shop__name">{u.label}</p>
                 <p className="shop__desc">{u.description}</p>
               </div>

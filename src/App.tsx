@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnalysisScreen } from './screens/AnalysisScreen';
-import { HomeScreen } from './screens/HomeScreen';
 import { InterviewSummaryScreen } from './screens/InterviewSummaryScreen';
 import { ClinicScene } from './scene/ClinicScene';
 import { EndingScreen } from './screens/EndingScreen';
@@ -57,8 +56,6 @@ export function App() {
   switch (screen.name) {
     case 'clinic':
       return <ClinicScene navigate={navigate} />;
-    case 'home':
-      return <HomeScreen navigate={navigate} />;
     case 'analysis':
       return <AnalysisScreen appointmentId={screen.appointmentId} navigate={navigate} />;
     case 'treatment':

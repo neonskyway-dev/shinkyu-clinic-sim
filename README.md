@@ -23,7 +23,7 @@ src/
   state/       状態管理（reducer.ts）と保存（storage.ts＝localStorage）
   scene/       院内を歩いて患者と話すゲーム画面（world.ts＝座標・当たり判定・経路、engine.ts＝描画と動き、
                ClinicScene.tsx＝画面、SceneDialogue.tsx＝メッセージウィンドウでの問診）
-  screens/     画面（Setup / Home＝予約・経営 / InterviewSummary / Analysis / Treatment / Ending）
+  screens/     画面（Setup＝タイトル / InterviewSummary / Analysis / Treatment / Ending）
   audio/       効果音（Web Audio で合成。ミュートは画面右上のボタン）
   components/  再利用部品
   styles/      デザイントークンとスタイル
@@ -35,7 +35,17 @@ src/
 または **矢印キー・WASD で歩かせ**、患者のそばで「話しかける」（Space / Enter / ボタン）と、
 メッセージウィンドウで問診が始まります。
 問診後は患者に「分析」「施術」の吹き出しが出て、話しかけると既存の分析・施術画面へ進みます。
-「予約・経営を見る」から従来の一覧画面（予約・口コミ・日の進行）にも行けます。
+画面は全画面のゲーム型です。上の HUD に院名・日付・所持金・評判・ランク・残りの予約が出て、
+「帳簿」ボタンで予約／経営／設備／口コミ／その他 のタブを持つ手帳が開きます（`src/components/LedgerMenu.tsx`）。
+予約を全員終えると、院内に「本日の診療を終える」の看板が出ます。
+
+問診・再診の質問は RPG のコマンド窓（`src/scene/CommandWindow.tsx`）から選びます。
+矢印キーで選択、Enter で決定。残りの質問数は ● で表示されます。
+
+- 見た目は「木と和紙の手帳」風（`src/styles/global.css` 末尾のテーマ）。
+- 文字は M PLUS Rounded 1c（SIL Open Font License、`public/fonts/OFL.txt`）。
+  ゲーム内で使う文字だけに絞ったものを `public/fonts/` に置いています。
+  文章を足して表示されない文字が出たら `tools/font/subset.py` を実行して作り直してください（fonttools と brotli が必要）。
 
 - 背景・キャラクター画像は Blender（bpy）で作成（`tools/blender/`、手順は同フォルダの README）。
 - 家具の配置は `src/data/clinicLayout.json`。背景の描画と歩ける範囲の両方がこれを読む。
@@ -134,7 +144,7 @@ npx vitest run src/game/balance.test.ts --silent=false
 
 ## 日の進行
 
-- 予約を全員終えると、ホームに「本日の診療を終えて、翌日へ」が出る（`endDay`）
+- 予約を全員終えると、院内に「本日の診療を終える」が出る（`endDay`）
 - 翌日の予約は `src/game/day.ts` が自動で作る：まだ来ていない新患・再発した患者を先に、枠が余れば通院中の患者の再診
 - 1日の人数は施設ランクと設備で増える（`rules.ts` の `dailyCapacity`：Lv.1＝3名〜最大7名）
 - 予約がない日もある（その日はそのまま翌日へ進める）

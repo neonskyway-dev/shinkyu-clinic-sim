@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChoiceList } from './ChoiceList';
+import { CommandWindow, Pips } from './CommandWindow';
 import { getPatient } from '../data/patients';
 import { buildTranscript, canCompleteInterview, getAvailableQuestions, hasRequiredFacts, interviewBudget, questionsLeft } from '../game/interview';
 import { CutIn } from '../components/anim';
@@ -81,6 +81,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter') {
+        if (e.target instanceof HTMLButtonElement) return; // コマンドの決定はボタンにまかせる
         e.preventDefault();
         advance();
       } else if (e.key === 'Escape') {
@@ -127,7 +128,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
   const budget = interviewBudget(patient);
 
   return (
-    <div className="dlg" role="dialog" aria-label={`${patient.name}様との問診`}>
+    <div className={`dlg${menu ? ' dlg--menu' : ''}`} role="dialog" aria-label={`${patient.name}様との問診`}>
       <Face
         id={patient.id}
         mood={patientMood}
@@ -145,52 +146,53 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
         className="dlg__face dlg__face--doctor"
       />
       {cutIn && <CutIn text="問診スタート！" sub={`${patient.name} 様`} onDone={() => setCutIn(false)} />}
-      <div className="dlg__window" onClick={advance}>
-        {!menu && line && (
+      {menu && (
+        <CommandWindow
+          label="問診で聞くこと"
+          sections={[
+            {
+              id: 'ask',
+              title: left > 0 ? '何をたずねる？' : '問診の時間が終わりました',
+              meta: (
+                <>
+                  <Pips total={budget} left={left} />
+                  のこり{left}問
+                </>
+              ),
+              scroll: true,
+              items: available.length
+                ? available.map((q) => ({ id: q.id, label: q.prompt, onSelect: () => ask(q.id) }))
+                : [{ id: 'none', label: left > 0 ? '聞けることは、すべて聞きました' : 'これ以上は聞けません', onSelect: () => {}, done: true }],
+            },
+            {
+              id: 'end',
+              items: [
+                { id: 'finish', label: '問診票をまとめる', onSelect: finish, disabled: !canFinish, primary: true },
+                { id: 'leave', label: 'いったん席をはずす', onSelect: onClose },
+              ],
+            },
+          ]}
+          hint={
+            !canFinish
+              ? '問診票に必要な情報が、まだそろっていません。'
+              : !enough
+                ? '大事な情報を聞きもらしたまま、問診票をまとめることになります。'
+                : undefined
+          }
+        />
+      )}
+      <div className={`dlg__window${menu ? ' dlg__window--recap' : ''}`} onClick={advance}>
+        {line && (
           <>
             {speakerName && <div className="dlg__name">{speakerName}</div>}
             {line.manner && <p className="dlg__manner">（{line.manner}）</p>}
             <p className={`dlg__text${line.kind === 'note' ? ' dlg__text--note' : ''}`} aria-live="polite">
               {line.kind === 'patient' ? '「' : ''}
-              {line.text.slice(0, shown)}
+              {menu ? line.text : line.text.slice(0, shown)}
               {line.kind === 'patient' && !typing ? '」' : ''}
             </p>
-            {!typing && <span className="dlg__next" aria-hidden="true">▼</span>}
+            {!typing && !menu && <span className="dlg__next" aria-hidden="true">▼</span>}
           </>
-        )}
-        {menu && (
-          <div className="dlg__menu" onClick={(e) => e.stopPropagation()}>
-            <div className="dlg__name">院長</div>
-            <p className="dlg__prompt">
-              {left > 0 ? '何をたずねますか？' : '問診の時間が終わりました。'}
-              <span className="dlg__progress" aria-label={`あと ${left} 問聞けます`}>
-                {Array.from({ length: budget }, (_, i) => (
-                  <i key={i} className={i < left ? 'is-left' : ''} aria-hidden="true" />
-                ))}
-                のこり {left} 問
-              </span>
-            </p>
-            <ChoiceList count={available.length}>
-              {available.map((q) => (
-                <li key={q.id}>
-                  <button type="button" className="dlg__choice" onClick={() => ask(q.id)}>
-                    <span aria-hidden="true">▶</span> {q.prompt}
-                  </button>
-                </li>
-              ))}
-              {available.length === 0 && left > 0 && <li className="dlg__none">聞けることは、すべて聞きました。</li>}
-            </ChoiceList>
-            <div className="dlg__footer">
-              <button type="button" className="btn btn--primary btn--small" onClick={finish} disabled={!canFinish}>
-                問診をおえて問診票を見る
-              </button>
-              <button type="button" className="btn btn--ghost btn--small" onClick={onClose}>
-                いったん席をはずす
-              </button>
-            </div>
-            {!canFinish && <p className="dlg__hint">問診票に必要な情報が、まだそろっていません。</p>}
-            {canFinish && !enough && <p className="dlg__hint dlg__hint--warn">大事な情報を聞きもらしたまま、問診票をまとめることになります。</p>}
-          </div>
         )}
       </div>
     </div>

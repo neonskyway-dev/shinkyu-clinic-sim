@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChoiceList } from './ChoiceList';
+import { CommandWindow, Pips } from './CommandWindow';
 import { getPatient } from '../data/patients';
 import { CHECK_BUDGET, CHECK_QUESTIONS, POLICIES, checkAnswer, checkupLines, evaluateCheckup, trendFor, type CheckQuestionId, type PolicyId } from '../game/checkup';
 import { reviewComment } from '../game/economy';
@@ -114,6 +114,7 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter') {
+        if (e.target instanceof HTMLButtonElement) return; // コマンドの決定はボタンにまかせる
         e.preventDefault();
         advance();
       } else if (e.key === 'Escape' && (phase === 'report' || phase === 'menu')) onClose();
@@ -185,76 +186,68 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
   }
 
   return (
-    <div className="dlg" role="dialog" aria-label={`${patient.name}様の再診`}>
+    <div className={`dlg${menu ? ' dlg--menu' : ''}`} role="dialog" aria-label={`${patient.name}様の再診`}>
       <Face id={patient.id} mood={mood} talking={speaker === 'patient' && !menu && typing} active={speaker === 'patient' && !menu} bounceKey={lineNo} className="dlg__face dlg__face--patient" />
       <Face id="director" mood="normal" talking={speaker === 'doctor' && !menu && typing} active={speaker === 'doctor' || menu} bounceKey={lineNo} className="dlg__face dlg__face--doctor" />
-      <div className="dlg__window" onClick={advance}>
-        {!menu && line && (
+      {menu && (
+        <CommandWindow
+          label="再診の方針"
+          sections={[
+            {
+              id: 'check',
+              title: '確かめる',
+              meta: (
+                <>
+                  <Pips total={CHECK_BUDGET} left={CHECK_BUDGET - asked.length} />
+                  のこり{CHECK_BUDGET - asked.length}問
+                </>
+              ),
+              items: CHECK_QUESTIONS.map((q) => ({
+                id: q.id,
+                label: q.short,
+                title: q.text,
+                onSelect: () => ask(q.id),
+                done: asked.includes(q.id),
+                disabled: asked.length >= CHECK_BUDGET,
+              })),
+            },
+            {
+              id: 'policy',
+              title: '今日の方針',
+              items: POLICIES.map((p) => ({ id: p.id, label: p.label, onSelect: () => choose(p.id), primary: true })),
+            },
+            {
+              id: 'other',
+              items: [
+                {
+                  id: 'replay',
+                  label: 'もう一度話を聞く',
+                  onSelect: () => {
+                    setQueue(heard.length ? heard : queue);
+                    setIndex(0);
+                    setShown(0);
+                    setPhase('report');
+                  },
+                },
+                { id: 'leave', label: 'いったん席をはずす', onSelect: onClose },
+              ],
+            },
+          ]}
+        />
+      )}
+      <div className={`dlg__window${menu ? ' dlg__window--recap' : ''}`} onClick={advance}>
+        {line && (
           <>
             {speakerName && <div className="dlg__name">{speakerName}</div>}
             {line.manner && <p className="dlg__manner">（{line.manner}）</p>}
             <p className={`dlg__text${line.kind === 'note' ? ' dlg__text--note' : ''}`} aria-live="polite">
               {line.kind === 'patient' ? '「' : ''}
-              {line.text.slice(0, shown)}
+              {menu ? line.text : line.text.slice(0, shown)}
               {line.kind === 'patient' && !typing ? '」' : ''}
             </p>
-            {rankUp && <p className="dlg__text--note">✦ 施設ランクが上がりました：Lv.{rec.rankAfter}「{getRank(rec.rankAfter).label}」</p>}
-            {!typing && <span className="dlg__next" aria-hidden="true">▼</span>}
+            {rankUp && !menu && <p className="dlg__text--note">✦ 施設ランクが上がりました：Lv.{rec.rankAfter}「{getRank(rec.rankAfter).label}」</p>}
+            {!typing && !menu && <span className="dlg__next" aria-hidden="true">▼</span>}
           </>
-        )}
-        {menu && (
-          <div className="dlg__menu" onClick={(e) => e.stopPropagation()}>
-            <div className="dlg__name">院長</div>
-            <p className="dlg__prompt">今日の方針を決めましょう。</p>
-            <div className="dlg__asks">
-              <span className="dlg__asks-label">
-                確かめる
-                <span className="dlg__progress" aria-label={`あと ${CHECK_BUDGET - asked.length} 問聞けます`}>
-                  {Array.from({ length: CHECK_BUDGET }, (_, i) => (
-                    <i key={i} className={i < CHECK_BUDGET - asked.length ? 'is-left' : ''} aria-hidden="true" />
-                  ))}
-                </span>
-              </span>
-              {CHECK_QUESTIONS.map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  className="dlg__ask"
-                  title={q.text}
-                  disabled={asked.includes(q.id) || asked.length >= CHECK_BUDGET}
-                  onClick={() => ask(q.id)}
-                >
-                  {q.short}
-                </button>
-              ))}
-            </div>
-            <ChoiceList count={POLICIES.length}>
-              {POLICIES.map((p) => (
-                <li key={p.id}>
-                  <button type="button" className="dlg__choice" onClick={() => choose(p.id)}>
-                    <span aria-hidden="true">▶</span> {p.label}
-                  </button>
-                </li>
-              ))}
-            </ChoiceList>
-            <div className="dlg__footer">
-              <button
-                type="button"
-                className="btn btn--ghost btn--small"
-                onClick={() => {
-                  setQueue(heard.length ? heard : queue);
-                  setIndex(0);
-                  setShown(0);
-                  setPhase('report');
-                }}
-              >
-                もう一度話を聞く
-              </button>
-              <button type="button" className="btn btn--ghost btn--small" onClick={onClose}>
-                いったん席をはずす
-              </button>
-            </div>
-          </div>
         )}
       </div>
     </div>

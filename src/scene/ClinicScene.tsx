@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppHeader } from '../components/AppHeader';
+import { LedgerMenu } from '../components/LedgerMenu';
 import { getPatient } from '../data/patients';
 import { PATIENTS } from '../data/patients';
 import { canEndDay, todaysAppointments } from '../game/day';
@@ -34,12 +34,15 @@ const KEY_DIR: Record<string, [number, number]> = {
 
 const ACTION_LABEL = { talk: '話しかける', checkup: '経過を聞く', analyze: '症例を分析する', treat: '施術を行う' } as const;
 
-/** 表示の大きさに合わせた拡大率。小さい画面では院長のまわりを拡大して、キャラクターを読みやすくする。 */
+/**
+ * 表示の大きさに合わせた拡大率（1 で背景の横幅いっぱい）。小さい画面では院長のまわりを拡大して、
+ * キャラクターを読みやすくする。縦が余るときは engine が背景の上下に帯をつける。
+ */
 function viewZoom(w: number, h: number): number {
-  const base = h < 460 ? 1.2 : w < 720 ? 1.8 : 1; // 高さが低い画面＝スマホの横向きなど
-  // 表示領域が背景より縦長なら、縦がうまるまで拡大する（上下に余白を出さない）
-  const fill = VIEW.imgW / (VIEW.imgH * (w / Math.max(1, h)));
-  return Math.max(base, fill);
+  if (h < 460) return 1; // 高さが低い画面＝スマホの横向きなど（横幅いっぱいに映す）
+  if (w < 720) return 1.8; // スマホの縦向き
+  if (w < h) return 1.6; // タブレットの縦向き
+  return 1;
 }
 
 export function ClinicScene({ navigate }: { navigate: Navigate }) {
@@ -52,6 +55,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const [near, setNear] = useState<ScenePatient | null>(null);
   const [dialogueFor, setDialogueFor] = useState<string | null>(null);
   const [dayEnd, setDayEnd] = useState(false);
+  const [book, setBook] = useState(false);
   const [seenHints, setSeenHints] = useState<Set<HintId>>(() => loadSeenHints());
   const hint = currentHint(state, seenHints);
   const dismissHint = () => {
@@ -61,7 +65,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     setSeenHints(next);
   };
   const [checkupFor, setCheckupFor] = useState<string | null>(null);
-  const dialogueOpen = dialogueFor !== null || checkupFor !== null;
+  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book || dayEnd;
 
   const appointments = todaysAppointments(state);
   const scenePatients = useMemo<ScenePatient[]>(
@@ -222,82 +226,72 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const endable = canEndDay(state);
 
   return (
-    <>
-      <AppHeader clinicName={state.clinic.name} day={state.day} />
-      <main className="page scene-page">
-        <div className="scene">
-          <canvas
-            ref={canvasRef}
-            className="scene__canvas"
-            width={VIEW.imgW}
-            height={VIEW.imgH}
-            onPointerDown={onPointer}
-            role="img"
-            aria-label="院内の様子。タップした場所へ院長が歩きます。"
-          />
-          <div className="scene__hud" aria-label="院の状況">
-            <span className="chip"><small>所持金</small>{formatMoney(state.clinic.money)}</span>
-            <span className="chip"><small>患者</small>{state.clinic.totalPatients}名</span>
-            <span className="chip"><small>ランク</small>Lv.{rank.level}</span>
-            <span className="chip"><small>残り</small>{GOAL_DAYS - state.day + 1}日</span>
-            <span className="chip chip--stars"><small>口コミ</small>{state.clinic.review.count > 0 ? `★${state.clinic.review.average.toFixed(1)}` : '―'}</span>
+    <main className="scene-page">
+      <div className="scene">
+        <canvas
+          ref={canvasRef}
+          className="scene__canvas"
+          width={VIEW.imgW}
+          height={VIEW.imgH}
+          onPointerDown={onPointer}
+          role="img"
+          aria-label="院内の様子。タップした場所へ院長が歩きます。"
+        />
+        <header className="hud" aria-label="院の状況">
+          <div className="hud__plate hud__plate--clinic">
+            <span className="hud__mark" aria-hidden="true">鍼</span>
+            <span className="hud__clinic">
+              <b>{state.clinic.name}</b>
+              <small>{state.day}日目<span className="hud__sep">／</span>のこり{GOAL_DAYS - state.day + 1}日</small>
+            </span>
           </div>
-          <div className="scene__corner">
-            <FullscreenButton />
-            <MuteButton />
+          <div className="hud__stats">
+            <span className="hud__stat hud__stat--money"><i aria-hidden="true">¥</i><span className="sr-only">所持金</span>{formatMoney(state.clinic.money).replace('¥', '')}</span>
+            <span className="hud__stat hud__stat--star"><i aria-hidden="true">★</i><span className="sr-only">口コミ</span>{state.clinic.review.count > 0 ? state.clinic.review.average.toFixed(1) : '―'}</span>
+            <span className="hud__stat hud__stat--rank"><i aria-hidden="true">Lv</i><span className="sr-only">施設ランク</span>{rank.level}</span>
+            <span className="hud__stat hud__stat--people"><i aria-hidden="true">予約</i>{remaining > 0 ? `あと${remaining}名` : '終了'}</span>
           </div>
-          {hint && !dialogueOpen && ready && !dayCard && (
-            <div className="guide" role="note">
-              <Face id="director" mood="smile" className="guide__face" />
-              <p>
-                <span className="guide__long">{hint.text}</span>
-                <span className="guide__short">{hint.short}</span>
-              </p>
-              <button type="button" className="btn btn--small" onClick={dismissHint}>わかった</button>
-            </div>
-          )}
-          {!ready && !error && <div className="scene__loading">院内を準備しています…</div>}
-          {error && <div className="scene__loading" role="alert">{error}</div>}
-          {!dialogueOpen && near && (
-            <button type="button" className="scene__action" onClick={() => interact(near.appointmentId)}>
-              {near.name}：{ACTION_LABEL[near.marker ?? 'talk']}
-              <kbd>Space</kbd>
+          <div className="hud__tools">
+            <button type="button" className="hud__book" onClick={() => { sfx.select(); setBook(true); }}>
+              <span aria-hidden="true" className="hud__book-icon" />帳簿
             </button>
-          )}
-          {dayCard && !dialogueOpen && ready && (
-            <CutIn text={`${state.day} 日目`} sub={state.clinic.name} onDone={() => setDayCard(false)} ms={1700} />
-          )}
-          {checkupFor && <CheckupDialogue appointmentId={checkupFor} onClose={() => setCheckupFor(null)} />}
-          {dialogueFor && (
-            <SceneDialogue appointmentId={dialogueFor} navigate={navigate} onClose={() => setDialogueFor(null)} />
-          )}
-        </div>
-
-        {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} />}
-        <div className="scene__bar">
-          <p className="scene__tip">
-            {remaining > 0
-              ? `本日の予約は残り ${remaining} 名。患者さんのそばへ歩いて話しかけましょう。（タップ／クリックで移動、矢印キー・WASD でも歩けます）`
-              : endable
-                ? '本日の予約はすべて終了しました。おつかれさまでした。'
-                : '本日の予約はありません。'}
-          </p>
-          <div className="scene__buttons">
-            <button type="button" className="btn btn--ghost" onClick={() => navigate({ name: 'home' })}>
-              予約・経営を見る
-            </button>
-            {endable && (
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => setDayEnd(true)}
-              >
-                本日の診療を終える（決算）
-              </button>
-            )}
+            <FullscreenButton className="hud__icon" />
+            <MuteButton className="hud__icon" />
           </div>
-        </div>
-      </main>
-    </>
+        </header>
+        {hint && !dialogueOpen && ready && !dayCard && !book && (
+          <div className="guide" role="note">
+            <Face id="director" mood="smile" className="guide__face" />
+            <p>
+              <span className="guide__long">{hint.text}</span>
+              <span className="guide__short">{hint.short}</span>
+            </p>
+            <button type="button" className="btn btn--small" onClick={dismissHint}>わかった</button>
+          </div>
+        )}
+        {!ready && !error && <div className="scene__loading">院内を準備しています…</div>}
+        {error && <div className="scene__loading" role="alert">{error}</div>}
+        {!dialogueOpen && near && (
+          <button type="button" className="scene__action" onClick={() => interact(near.appointmentId)}>
+            {near.name}：{ACTION_LABEL[near.marker ?? 'talk']}
+            <kbd>Space</kbd>
+          </button>
+        )}
+        {!dialogueOpen && !near && endable && ready && (
+          <button type="button" className="scene__action scene__action--end" onClick={() => setDayEnd(true)}>
+            本日の診療を終える（決算）
+          </button>
+        )}
+        {dayCard && !dialogueOpen && ready && (
+          <CutIn text={`${state.day} 日目`} sub={state.clinic.name} onDone={() => setDayCard(false)} ms={1700} />
+        )}
+        {checkupFor && <CheckupDialogue appointmentId={checkupFor} onClose={() => setCheckupFor(null)} />}
+        {dialogueFor && (
+          <SceneDialogue appointmentId={dialogueFor} navigate={navigate} onClose={() => setDialogueFor(null)} />
+        )}
+        {book && <LedgerMenu onClose={() => setBook(false)} />}
+      </div>
+      {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} />}
+    </main>
   );
 }

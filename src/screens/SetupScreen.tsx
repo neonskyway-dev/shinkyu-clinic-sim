@@ -14,8 +14,12 @@ export function SetupScreen() {
 
   return (
     <main className="setup">
+      <div className="setup__bg" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}art/clinic.png)` }} />
+      <div className="setup__logo">
+        <span className="setup__badge" aria-hidden="true">鍼</span>
+        <p className="setup__game">鍼灸院<br />経営シミュレーター</p>
+      </div>
       <div className="setup__card">
-        <p className="setup__eyebrow">鍼灸院経営シミュレーター</p>
         <h1 className="setup__title">あなたの鍼灸院を開業しましょう</h1>
         <p className="setup__lead">
           小さな施術室から始まる、院長としての毎日。

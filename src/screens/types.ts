@@ -4,7 +4,6 @@
  */
 export type Screen =
   | { name: 'clinic' }
-  | { name: 'home' }
   | { name: 'interviewSummary'; appointmentId: string }
   | { name: 'analysis'; appointmentId: string }
   | { name: 'treatment'; appointmentId: string };
