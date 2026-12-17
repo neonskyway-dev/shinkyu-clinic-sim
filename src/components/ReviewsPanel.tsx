@@ -30,7 +30,7 @@ export function ReviewsPanel({ appointments, treatments }: Props) {
               <ReviewStars average={t.reviewStars} count={1} />
               <span className="muted">{patient ? reviewerLabel(patient) : '来院者'}</span>
             </div>
-            <p>{patient ? reviewComment(patient, t.satisfaction) : ''}</p>
+            <p>{patient ? reviewComment(patient, t.satisfaction, t.planId) : ''}</p>
           </li>
         ))}
       </ul>

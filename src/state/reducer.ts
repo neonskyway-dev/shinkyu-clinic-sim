@@ -212,7 +212,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const prev = patient && state.progress[patient.id];
       if (!appt || !patient || !prev || appt.visit !== 'return' || appt.status === 'treated' || state.treatments[appt.id]) return state;
       const trend = appt.trend ?? trendFor(patient, prev, appt.day);
-      const result = evaluateCheckup(trend, action.policyId);
+      const result = evaluateCheckup(trend, action.policyId, appt.cause);
       // 施術をした日は、施術中の気配りも満足度に入る（受診を勧めた日は施術をしない）
       const careIds = action.policyId === 'refer' ? [] : action.careIds ?? [];
       const care = careIds.length ? parseCare(patient, appt.id, careIds, 'return') : [];

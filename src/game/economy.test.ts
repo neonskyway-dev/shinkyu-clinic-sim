@@ -40,3 +40,15 @@ describe('経営ルール', () => {
     expect(reviewerLabel({ age: 34, gender: '女性' })).toBe('30代女性');
   });
 });
+
+describe('再診の口コミ', () => {
+  it('再診では方針に合った文面になり、初診の症状の文面は使わない', () => {
+    const p = getPatient('sato-misaki')!;
+    const first = reviewComment(p, 90);
+    const refer = reviewComment(p, 90, 'checkup:refer');
+    expect(refer).not.toBe(first);
+    expect(refer).toContain('病院');
+    for (const id of ['continue', 'revise', 'space', 'refer'])
+      for (const s of [10, 60, 95]) expect(reviewComment(p, s, `checkup:${id}`)).not.toBe(reviewComment(p, s));
+  });
+});

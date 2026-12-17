@@ -1,6 +1,6 @@
 /** 経営のルール（画面に依存しない純粋関数）：診療報酬・口コミ・施設ランク。 */
 import type { ClinicState } from '../types/game';
-import type { Patient } from '../types/patient';
+import type { Patient, SatisfactionTier } from '../types/patient';
 import { FACILITY_RANKS, FEE_PER_PATIENT } from './rules';
 import { tierOf } from './treatment';
 
@@ -50,9 +50,35 @@ export function settleTreatment(
   return { clinic: next, revenue, reviewStars, rankBefore: clinic.rankLevel, rankAfter: next.rankLevel };
 }
 
-/** 口コミの文面。患者データに、満足度の段階ごとの文面を持たせている。 */
-export function reviewComment(patient: Pick<Patient, 'treatment'>, satisfaction: number): string {
-  return patient.treatment.reviews[tierOf(satisfaction)];
+/** 再診の口コミ（方針ごと）。初診の口コミは症状の話なので、再診では使わない。 */
+const RETURN_REVIEWS: Record<string, Record<SatisfactionTier, string>> = {
+  continue: {
+    high: '前回からの続きで、話をよく聞いて進めてくれます。通うのが楽しみです。',
+    mid: 'いつも通りの施術でした。もう少し様子を聞いてほしかったかな。',
+    low: '同じことの繰り返しで、こちらの話が伝わっていない気がしました。',
+  },
+  revise: {
+    high: '続かなかったことも責めずに、できるやり方を一緒に考えてくれました。',
+    mid: 'アドバイスを変えてもらいました。続けられるか、まだ様子見です。',
+    low: 'やり方を変えようと言われましたが、理由がよくわかりませんでした。',
+  },
+  space: {
+    high: 'だいぶ良くなったので、通う間隔をあけることに。自分でも続けられそうです。',
+    mid: '間隔をあけることになりました。少し不安も残っています。',
+    low: 'まだ気になるのに、もう来なくていいような言い方で残念でした。',
+  },
+  refer: {
+    high: '変化に気づいて、病院を勧めてくれました。きちんと見てくれて安心しました。',
+    mid: '病院を勧められました。理由をもう少し詳しく聞きたかったです。',
+    low: '急に病院へと言われて戸惑いました。説明が足りないと感じました。',
+  },
+};
+
+/** 口コミの文面。初診は患者データの文面、再診（planId が checkup:方針）は方針ごとの文面。 */
+export function reviewComment(patient: Pick<Patient, 'treatment'>, satisfaction: number, planId?: string): string {
+  const tier = tierOf(satisfaction);
+  const policy = planId?.startsWith('checkup:') ? planId.slice('checkup:'.length) : undefined;
+  return (policy && RETURN_REVIEWS[policy]?.[tier]) || patient.treatment.reviews[tier];
 }
 
 /** 口コミの投稿者名（例：70代男性）。個人名は出さない。 */

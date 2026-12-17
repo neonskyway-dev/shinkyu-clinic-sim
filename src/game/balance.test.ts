@@ -24,7 +24,7 @@ const share = (rs: ReturnType<typeof run>, grades: string[]) => rs.filter((r) =>
 describe('難しさ（自動プレイで30日間）', () => {
   const bySkill = new Map([1, 0.8, 0.6, 0.4, 0.2, 0].map((k) => [k, run(k)]));
 
-  it('腕前ごとの成績：すべて最良なら S、8割なら A、6割なら B、4割なら C、まったく見当違いなら閉院', () => {
+  it('腕前ごとの成績：すべて最良なら S、8割なら A、6割なら B、4割なら C、まったく見当違いなら閉院（またはお金がほぼ残らない）', () => {
     for (const [skill, rs] of bySkill) {
       console.log(`skill ${skill.toFixed(1)}  ¥${Math.round(avgMoney(rs) / 1000)}k  ${rs.map((r) => r.grade).join(' ')}  score ${rs.map((r) => r.score).join(',')}`);
     }
@@ -32,7 +32,8 @@ describe('難しさ（自動プレイで30日間）', () => {
     expect(share(bySkill.get(0.8)!, ['S', 'A'])).toBeGreaterThanOrEqual(0.5);
     expect(share(bySkill.get(0.6)!, ['A', 'B'])).toBeGreaterThanOrEqual(0.5);
     expect(share(bySkill.get(0.4)!, ['C', '閉院'])).toBeGreaterThanOrEqual(0.5);
-    expect(share(bySkill.get(0)!, ['閉院'])).toBe(1);
+    expect(share(bySkill.get(0)!, ['閉院'])).toBeGreaterThanOrEqual(0.5);
+    expect(Math.max(...bySkill.get(0)!.map((r) => r.money))).toBeLessThan(30_000);
   });
 
   it('上手に遊ぶほど、お金が残る（下手に遊んでも儲かる、ということがない）', () => {

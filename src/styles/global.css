@@ -1664,3 +1664,24 @@ button {
   .ts__zzz i, .ts__react { opacity: 1; }
 }
 .settle__dropped { color: var(--terracotta, #a0553a); font-weight: 600; }
+/* 再診：確かめる質問（小さなボタンを横に並べる） */
+.dlg__asks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.dlg__asks-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--sage); margin-right: 2px; }
+.dlg__asks-label .dlg__progress i:last-of-type { margin-right: 0; }
+.dlg__ask {
+  font: inherit; font-size: 0.85rem; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  background: #eef4ee; border: 1.5px solid #b9cdbd; color: #3f5d4a;
+}
+.dlg__ask:hover:not(:disabled), .dlg__ask:focus-visible { background: #dfeee2; border-color: var(--sage); }
+.dlg__ask:disabled { opacity: 0.45; cursor: default; text-decoration: line-through; }
+/* スマホ：再診の方針選びが院内の枠に収まるよう、詰めて、はみ出す分は中でスクロール */
+@media (max-width: 640px) {
+  .dlg__window:has(.dlg__menu) { max-height: calc(100% - 8px); overflow-y: auto; padding-top: 18px; }
+  .dlg__menu .dlg__prompt { margin-bottom: 6px; font-size: 0.92rem; }
+  .dlg__asks { gap: 4px; margin-bottom: 8px; }
+  .dlg__ask { font-size: 0.78rem; padding: 3px 9px; }
+  .dlg__menu .dlg__choices { max-height: none; gap: 5px; }
+  .dlg__menu .dlg__choice { padding: 6px 10px; font-size: 0.92rem; }
+  .dlg__footer { margin-top: 8px; gap: 4px; }
+  .dlg__footer .btn--small { padding: 5px 10px; font-size: 0.8rem; }
+}

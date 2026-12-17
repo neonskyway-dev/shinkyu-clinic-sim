@@ -6,11 +6,11 @@
  */
 import { getPatient } from '../data/patients';
 import { createInitialState, gameReducer } from '../state/reducer';
-import type { GameState, Trend } from '../types/game';
+import type { GameState } from '../types/game';
 import { getAvailableQuestions, bestQuestionOrder, interviewBudget, shortestQuestionOrder } from './interview';
 import { careEventsFor, careKey, isReferralPlan } from './care';
 import { canBuyUpgrade, type UpgradeId } from './business';
-import type { PolicyId } from './checkup';
+import { bestPolicy, type PolicyId } from './checkup';
 
 export interface Player {
   skill: number;
@@ -19,7 +19,6 @@ export interface Player {
   invest?: UpgradeId[];
 }
 
-const BEST_POLICY: Record<Trend, PolicyId> = { better: 'space', same: 'continue', worse: 'refer' };
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -48,8 +47,9 @@ function playAppointment(s: GameState, appointmentId: string, player: Player): G
     careEventsFor(p, appointmentId, visit).map((e) => careKey(e.id, pick(e.options, (o) => o.points).id));
 
   if (a.visit === 'return') {
-    const policies: PolicyId[] = ['continue', 'space', 'refer'];
-    const policyId = pick(policies, (x) => (x === BEST_POLICY[a.trend!] ? 1 : 0));
+    const policies: PolicyId[] = ['continue', 'revise', 'space', 'refer'];
+    const best = bestPolicy(a.trend!, a.cause);
+    const policyId = pick(policies, (x) => (x === best ? 1 : 0));
     return gameReducer(s, { type: 'completeCheckup', appointmentId, policyId, careIds: policyId === 'refer' ? [] : care('return') });
   }
 

@@ -9,7 +9,7 @@
  */
 import { PATIENTS } from '../data/patients';
 import type { Appointment, GameState } from '../types/game';
-import { trendFor } from './checkup';
+import { checkupHidden, trendFor } from './checkup';
 import { relapseDays } from './business';
 import { REFERRAL_RETURN_DAYS, SLOT_TIMES, dailyCapacity, newcomerLimit } from './rules';
 
@@ -54,10 +54,11 @@ export function planNextDay(state: GameState): DayPlan {
   back.forEach((p, j) => {
     const i = newcomers.length + j;
     // 医療機関で診てもらって落ち着き、通院を再開する。この日の経過は「変わらない」から始まる
-    appointments.push({ id: `d${day}-${i + 1}`, patientId: p.id, day, time: SLOT_TIMES[i], status: 'waiting', visit: 'return', trend: 'same', afterReferral: true });
+    appointments.push({ id: `d${day}-${i + 1}`, patientId: p.id, day, time: SLOT_TIMES[i], status: 'waiting', visit: 'return', trend: 'same', cause: 'load', afterReferral: true });
   });
   returns.forEach(({ p, pr }, j) => {
     const i = newcomers.length + back.length + j;
+    const trend = trendFor(p, pr!, day);
     appointments.push({
       id: `d${day}-${i + 1}`,
       patientId: p.id,
@@ -65,7 +66,9 @@ export function planNextDay(state: GameState): DayPlan {
       time: SLOT_TIMES[i],
       status: 'waiting',
       visit: 'return',
-      trend: trendFor(p, pr!, day),
+      trend,
+      // 「変わらない」の理由と、本音を隠すかどうかも、この時点で決まる
+      ...checkupHidden(p, trend, day),
     });
   });
   return { appointments };

@@ -39,7 +39,7 @@ export function currentHint(state: GameState, seen: ReadonlySet<HintId>): Hint |
   const pick = (h: Hint) => (seen.has(h.id) ? null : h);
   const ret = today.find((a) => a.visit === 'return' && a.status !== 'treated');
   if (ret) {
-    const h = pick({ id: 'checkup', target: ret.id, short: '再診の患者さんは、話から経過を読み取って方針を決めよう。', text: '「再診」の患者さんは、前回からの経過を話してくれます。話をよく聞いて、続けるか・卒業か・受診を勧めるかを決めよう。' });
+    const h = pick({ id: 'checkup', target: ret.id, short: '再診は、話と確かめる質問から経過を読み取って方針を決めよう。', text: '「再診」の患者さんは、前回からの経過を話してくれます。遠慮して本当のことを言わない人もいるので、気になったら2問まで確かめよう。「変わらない」ときは、仕事の負担のせいか、アドバイスを続けられていないのかで、合う方針が変わります。' });
     if (h) return h;
   }
   const interviewed = today.find((a) => a.status === 'interviewed');

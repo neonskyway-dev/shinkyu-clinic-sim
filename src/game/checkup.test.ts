@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PATIENTS } from '../data/patients';
-import { checkupLines } from './checkup';
+import { bestPolicy, canMask, checkAnswer, checkupHidden, checkupLines, evaluateCheckup } from './checkup';
 
 describe('再診の経過報告', () => {
   it('患者ごとに、起こりうる経過のせりふを2通り以上持っている', () => {
@@ -34,5 +34,44 @@ describe('再診の経過報告', () => {
         }
       }
     }
+  });
+  it('「変わらない」は理由で合う方針が変わる：負担なら続ける、習慣ならアドバイスを見直す', () => {
+    expect(bestPolicy('same', 'load')).toBe('continue');
+    expect(bestPolicy('same', 'habit')).toBe('revise');
+    expect(bestPolicy('better')).toBe('space');
+    expect(bestPolicy('worse')).toBe('refer');
+    // 理由を取り違えると、通院をやめるほどではないが満足度は下がる
+    expect(evaluateCheckup('same', 'continue', 'habit').satisfaction).toBeLessThan(evaluateCheckup('same', 'revise', 'habit').satisfaction);
+  });
+
+  it('全員が、確かめる質問への答えを持っている', () => {
+    for (const p of PATIENTS) {
+      expect(p.checkupAnswers, p.id).toBeDefined();
+      expect(p.checkupLines?.same?.length, p.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('確かめる質問で、本当の経過と理由が分かる', () => {
+    const p = PATIENTS.find((x) => x.id === 'kato-ren')!;
+    expect(checkAnswer(p, 'adherence', 'same', 'habit', 3)).toEqual(p.checkupAnswers!.notKept);
+    expect(checkAnswer(p, 'adherence', 'same', 'load', 3)).toEqual(p.checkupAnswers!.kept);
+    expect(checkAnswer(p, 'life', 'same', 'load', 3)).toEqual(p.checkupAnswers!.load);
+    // 悪くなっている日は、夜やじっとしているときの様子を聞くと打ち明ける
+    const signs = checkAnswer(p, 'signs', 'worse', undefined, 3).map((u) => u.text).join('');
+    expect(p.checkupLines!.worse!.some((v) => signs.includes(v[0].text))).toBe(true);
+    expect(checkAnswer(p, 'signs', 'same', 'load', 3)[0].text).toContain('ない');
+  });
+
+  it('遠慮がちな患者だけが、ときどき本音を隠す（よくなった日は隠さない）', () => {
+    const shy = PATIENTS.filter(canMask);
+    expect(shy.length).toBeGreaterThanOrEqual(5);
+    for (const p of PATIENTS) {
+      const days = Array.from({ length: 30 }, (_, d) => checkupHidden(p, 'worse', d + 1).masked);
+      if (canMask(p)) expect(days.some(Boolean)).toBe(true);
+      else expect(days.some(Boolean)).toBe(false);
+      expect(checkupHidden(p, 'better', 5).masked).toBeUndefined();
+    }
+    const p = shy[0];
+    expect(checkupLines(p, 'worse', 3, true)).not.toEqual(checkupLines(p, 'worse', 3, false));
   });
 });

@@ -151,6 +151,12 @@ export interface Patient {
   redFlag?: boolean;
   /** 施術中に起こる出来事の id（src/data/careEvents.ts。なければ予約ごとに自動で選ぶ） */
   careEvents?: string[];
-  /** 再診で話す経過の報告。経過ごとに言い方の候補をいくつか持ち、来るたびに選ぶ（なければ共通のせりふ） */
-  checkupLines?: Partial<Record<'better' | 'same' | 'worse', Utterance[][]>>;
+  /**
+   * 再診で話す経過の報告。経過ごとに言い方の候補をいくつか持ち、来るたびに選ぶ（なければ共通のせりふ）。
+   * same は理由（負担／習慣）を言わない話し方にする（理由は確かめる質問で分かる）。
+   * masked は、遠慮して本当のこと（変わらない・悪くなった）を言わないときの話し方。ある患者だけが、ときどき本音を隠す。
+   */
+  checkupLines?: Partial<Record<'better' | 'same' | 'worse' | 'masked', Utterance[][]>>;
+  /** 再診の確かめる質問への答え。kept＝アドバイスを続けている / notKept＝続けられていない / load＝仕事や生活の負担が増えている */
+  checkupAnswers?: { kept: Utterance[]; notKept: Utterance[]; load: Utterance[] };
 }

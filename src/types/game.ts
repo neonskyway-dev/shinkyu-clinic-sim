@@ -48,6 +48,10 @@ export interface Appointment {
   trend?: Trend;
   /** 再診のみ：医療機関で診てもらったあと、はじめて戻ってきた日 */
   afterReferral?: boolean;
+  /** 再診で経過が「変わらない」ときの理由（load＝負担が続いている / habit＝アドバイスを続けられていない） */
+  cause?: 'load' | 'habit';
+  /** 再診のみ：遠慮して、本当の経過を言わない日 */
+  masked?: boolean;
 }
 
 export type Trend = 'better' | 'same' | 'worse';

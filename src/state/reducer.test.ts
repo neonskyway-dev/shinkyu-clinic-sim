@@ -8,10 +8,9 @@ const PATIENTS_COUNT = PATIENTS.length;
 import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
 import { bestQuestionOrder, interviewBudget } from '../game/interview';
-import { evaluateCheckup, trendFor, type PolicyId } from '../game/checkup';
+import { bestPolicy, evaluateCheckup, trendFor, type PolicyId } from '../game/checkup';
 import { SAVE_VERSION, type Trend } from '../types/game';
 
-const BEST_POLICY: Record<Trend, PolicyId> = { better: 'space', same: 'continue', worse: 'refer' };
 const WORST_POLICY: Record<Trend, PolicyId> = { better: 'refer', same: 'space', worse: 'space' };
 
 const appt = 'd1-1';
@@ -146,7 +145,7 @@ function playToday(s0: ReturnType<typeof createInitialState>, mode: Mode) {
   for (const a of s.appointments.filter((x) => x.day === s0.day && x.status !== 'treated')) {
     const p = getPatient(a.patientId)!;
     if (a.visit === 'return') {
-      s = gameReducer(s, { type: 'completeCheckup', appointmentId: a.id, policyId: (mode === 'best' ? BEST_POLICY : WORST_POLICY)[a.trend!] });
+      s = gameReducer(s, { type: 'completeCheckup', appointmentId: a.id, policyId: mode === 'best' ? bestPolicy(a.trend!, a.cause) : WORST_POLICY[a.trend!] });
       continue;
     }
     if (a.visit === 'new') {
@@ -242,8 +241,8 @@ describe('日の進行', () => {
     let s = playUntilReturns();
     for (const ret of s.appointments.filter((a) => a.day === s.day)) {
       const before = s.clinic;
-      const best = evaluateCheckup(ret.trend!, BEST_POLICY[ret.trend!]);
-      s = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: BEST_POLICY[ret.trend!] });
+      const best = evaluateCheckup(ret.trend!, bestPolicy(ret.trend!, ret.cause), ret.cause);
+      s = gameReducer(s, { type: 'completeCheckup', appointmentId: ret.id, policyId: bestPolicy(ret.trend!, ret.cause) });
       expect(s.treatments[ret.id].revenue).toBe(ret.trend === 'worse' ? 0 : FEE_RETURN);
       expect(s.treatments[ret.id].satisfaction).toBe(best.satisfaction);
       expect(s.clinic.money).toBe(before.money + s.treatments[ret.id].revenue);
