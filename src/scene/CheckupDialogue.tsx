@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChoiceList } from './ChoiceList';
 import { getPatient } from '../data/patients';
 import { CHECK_BUDGET, CHECK_QUESTIONS, POLICIES, checkAnswer, checkupLines, evaluateCheckup, trendFor, type CheckQuestionId, type PolicyId } from '../game/checkup';
 import { reviewComment } from '../game/economy';
@@ -227,7 +228,7 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
                 </button>
               ))}
             </div>
-            <ul className="dlg__choices">
+            <ChoiceList count={POLICIES.length}>
               {POLICIES.map((p) => (
                 <li key={p.id}>
                   <button type="button" className="dlg__choice" onClick={() => choose(p.id)}>
@@ -235,7 +236,7 @@ export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: str
                   </button>
                 </li>
               ))}
-            </ul>
+            </ChoiceList>
             <div className="dlg__footer">
               <button
                 type="button"

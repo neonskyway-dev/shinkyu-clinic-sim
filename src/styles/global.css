@@ -115,13 +115,12 @@ button {
   display: flex;
   flex-direction: column;
   line-height: 1.3;
-  margin-left: auto;
-  text-align: right;
+  min-width: 0;
 }
 
-.app-header__mark + .app-header__title {
-  margin-left: 0;
-  text-align: left;
+.app-header__back {
+  margin-left: auto;
+  flex: none;
 }
 
 .app-header__name {
@@ -1090,10 +1089,28 @@ button {
   cursor: not-allowed;
 }
 
+.picker__chart {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.picker__group--empty {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.picker__group--empty .picker__field { margin: 0; }
+.picker__group--empty .chart__blank { margin: 0; }
+
 .picker__field {
   display: block;
-  font-size: 12px;
-  color: var(--muted);
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--wood-dark);
+  letter-spacing: 0.04em;
 }
 
 .picker__text {
@@ -1106,6 +1123,11 @@ button {
 
 .picker:disabled .picker__item {
   cursor: default;
+}
+
+/* PC：見立てと確定ボタンは右に固定し、問診票をスクロールしても見える */
+@media (min-width: 960px) {
+  .analysis__side { position: sticky; top: 76px; }
 }
 
 .analysis__submit {
@@ -1402,6 +1424,12 @@ button {
 }
 .dlg__choice:hover, .dlg__choice:focus-visible { background: #f6e8cc; border-color: var(--wood); }
 .dlg__choice span { color: var(--wood); margin-right: 4px; }
+.dlg__more {
+  display: block; margin: 4px auto 0; padding: 2px 14px; border: none; border-radius: 999px;
+  background: var(--amber-soft); color: var(--wood-dark); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+  animation: more-bob 1.6s ease-in-out infinite;
+}
+@keyframes more-bob { 50% { transform: translateY(2px); } }
 .dlg__none, .dlg__hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
 .dlg__footer { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 @media (max-width: 719px) {
@@ -1444,8 +1472,9 @@ button {
   .dlg__choices li:nth-child(3) { animation-delay: 0.1s; }
   .dlg__choices li:nth-child(4) { animation-delay: 0.15s; }
   .dlg__choices li:nth-child(n + 5) { animation-delay: 0.2s; }
-  .dlg__choice:hover { transform: translateX(4px); }
-  .dlg__choice { transition: transform 0.12s, background 0.12s, border-color 0.12s; }
+  /* 横にずらすと、スクロールする一覧の右端で切れるので、左に線を出す */
+  .dlg__choice:hover { box-shadow: inset 4px 0 0 var(--wood); }
+  .dlg__choice { transition: box-shadow 0.12s, background 0.12s, border-color 0.12s; }
   .btn { transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.12s, background 0.12s; }
   .btn:hover:not(:disabled) { transform: translateY(-2px); }
   .btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
@@ -1603,12 +1632,14 @@ button {
   display: grid; place-items: center;
   background: rgba(40, 28, 18, 0.55);
   padding: 12px;
+  overflow-y: auto;
   animation: ts-fade 0.3s ease-out both;
 }
 @keyframes ts-fade { from { opacity: 0; } }
 .ts__frame {
-  width: min(100%, 1100px, calc((100dvh - 230px) * 16 / 9));
-  min-width: min(100%, 560px);
+  /* 下の会話枠（選択肢3つで約 280px）が画面に収まるよう、絵の幅を画面の高さから決める */
+  width: min(100%, 1100px, calc((100dvh - 320px) * 16 / 9));
+  min-width: min(100%, 520px);
   display: flex; flex-direction: column; gap: 10px;
 }
 .ts__stage {
@@ -1660,7 +1691,7 @@ button {
   .ts__window { flex: 1 1 45%; overflow-y: auto; min-height: 0; padding-top: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ts__patient.is-sleeping, .ts__zzz i, .ts__react { animation: none; }
+  .ts__patient.is-sleeping, .ts__zzz i, .ts__react, .dlg__more { animation: none; }
   .ts__zzz i, .ts__react { opacity: 1; }
 }
 .settle__dropped { color: var(--terracotta, #a0553a); font-weight: 600; }
@@ -1676,11 +1707,15 @@ button {
 .dlg__ask:disabled { opacity: 0.45; cursor: default; text-decoration: line-through; }
 /* スマホ：再診の方針選びが院内の枠に収まるよう、詰めて、はみ出す分は中でスクロール */
 @media (max-width: 640px) {
-  .dlg__window:has(.dlg__menu) { max-height: calc(100% - 8px); overflow-y: auto; padding-top: 18px; }
+  /* 枠は院内の絵に収め、選択肢の一覧だけを中でスクロールする（下のボタンは常に見える） */
+  .dlg__window:has(.dlg__menu) { max-height: calc(100% - 8px); display: flex; flex-direction: column; overflow: hidden; padding-top: 34px; }
+  .dlg__window:has(.dlg__menu) .dlg__name { top: 6px; }
+  .dlg__menu { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .dlg__menu > * { flex: none; }
   .dlg__menu .dlg__prompt { margin-bottom: 6px; font-size: 0.92rem; }
   .dlg__asks { gap: 4px; margin-bottom: 8px; }
   .dlg__ask { font-size: 0.78rem; padding: 3px 9px; }
-  .dlg__menu .dlg__choices { max-height: none; gap: 5px; }
+  .dlg__menu > .dlg__choices { max-height: none; gap: 5px; flex: 0 1 auto; min-height: 64px; overflow-y: auto; }
   .dlg__menu .dlg__choice { padding: 6px 10px; font-size: 0.92rem; }
   .dlg__footer { margin-top: 8px; gap: 4px; }
   .dlg__footer .btn--small { padding: 5px 10px; font-size: 0.8rem; }

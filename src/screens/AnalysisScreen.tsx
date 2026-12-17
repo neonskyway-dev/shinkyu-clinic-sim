@@ -4,9 +4,8 @@ import { AppHeader } from '../components/AppHeader';
 import { SceneBanner } from '../scene/SceneBanner';
 import { FindingPicker } from '../components/FindingPicker';
 import { HypothesisPicker } from '../components/HypothesisPicker';
-import { InterviewChart } from '../components/InterviewChart';
 import { getPatient } from '../data/patients';
-import { canSubmitAnalysis, evaluateAnalysis, getSelectableFindings } from '../game/analysis';
+import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
 import { buildChart } from '../game/interview';
 import { stableShuffle } from '../game/shuffle';
 import { useGame } from '../state/GameContext';
@@ -24,7 +23,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
   const resultRef = useRevealOnDone<HTMLDivElement>(!!saved);
 
   const asked = record?.askedQuestionIds ?? [];
-  const findings = useMemo(() => (patient ? getSelectableFindings(patient, asked) : []), [patient, asked]);
+  const chart = useMemo(() => (patient ? buildChart(patient, asked) : []), [patient, asked]);
   const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient || !record.completed) {
@@ -65,7 +64,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
           <p className="home__eyebrow">症例の分析</p>
           <h1 className="interview__title">{patient.name} 様</h1>
           <p className="muted">
-            問診票から重要な所見を最大 {max} つ選び、見立てを整理します。内容はゲーム用の架空のもので、実際の診断ではありません。
+            問診票の中から重要な所見を最大 {max} つ選び、見立てを整理します。内容はゲーム用の架空のもので、実際の診断ではありません。
           </p>
         </div>
 
@@ -73,8 +72,10 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
           <div className="interview__main">
             <section className="panel">
               <h2 className="panel__title">ステップ1　所見を選ぶ</h2>
-              <FindingPicker findings={findings} selected={shownFindingIds} max={max} onToggle={toggle} disabled={!!saved} />
+              <FindingPicker entries={chart} selected={shownFindingIds} max={max} onToggle={toggle} disabled={!!saved} />
             </section>
+          </div>
+          <aside className="interview__side analysis__side">
             <section className="panel">
               <h2 className="panel__title">ステップ2　見立てを選ぶ</h2>
               <HypothesisPicker
@@ -84,26 +85,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
                 disabled={!!saved}
               />
             </section>
-
-            {result ? (
-              <div ref={resultRef} className="result-anchor">
-                <AnalysisResultCard result={result} />
-                <section className="panel summary__next">
-                  <h2 className="panel__title">次の工程</h2>
-                  <p className="muted">見立てをもとに、施術の方針と患者さんへの声かけを決めます。</p>
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--block"
-                    onClick={() => navigate({ name: 'treatment', appointmentId })}
-                  >
-                    {state.treatments[appointmentId] ? '施術の結果を見る' : '施術へ進む'}
-                  </button>
-                </section>
-                <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
-                  院内へ戻る
-                </button>
-              </div>
-            ) : (
+            {!result && (
               <div className="analysis__submit">
                 <button type="button" className="btn btn--primary btn--large btn--block" disabled={!ready} onClick={submit}>
                   見立てを確定する
@@ -113,11 +95,28 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
                 </p>
               </div>
             )}
-          </div>
-          <aside className="interview__side">
-            <InterviewChart entries={buildChart(patient, asked)} />
           </aside>
         </div>
+
+        {result && (
+          <div ref={resultRef} className="result-anchor">
+            <AnalysisResultCard result={result} />
+            <section className="panel summary__next">
+              <h2 className="panel__title">次の工程</h2>
+              <p className="muted">見立てをもとに、施術の方針と患者さんへの声かけを決めます。</p>
+              <button
+                type="button"
+                className="btn btn--primary btn--block"
+                onClick={() => navigate({ name: 'treatment', appointmentId })}
+              >
+                {state.treatments[appointmentId] ? '施術の結果を見る' : '施術へ進む'}
+              </button>
+            </section>
+            <button type="button" className="btn btn--primary btn--large btn--block" onClick={goHome}>
+              院内へ戻る
+            </button>
+          </div>
+        )}
       </main>
     </>
   );

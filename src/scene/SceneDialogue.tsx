@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChoiceList } from './ChoiceList';
 import { getPatient } from '../data/patients';
 import { buildTranscript, canCompleteInterview, getAvailableQuestions, hasRequiredFacts, interviewBudget, questionsLeft } from '../game/interview';
 import { CutIn } from '../components/anim';
@@ -169,7 +170,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
                 のこり {left} 問
               </span>
             </p>
-            <ul className="dlg__choices">
+            <ChoiceList count={available.length}>
               {available.map((q) => (
                 <li key={q.id}>
                   <button type="button" className="dlg__choice" onClick={() => ask(q.id)}>
@@ -178,7 +179,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
                 </li>
               ))}
               {available.length === 0 && left > 0 && <li className="dlg__none">聞けることは、すべて聞きました。</li>}
-            </ul>
+            </ChoiceList>
             <div className="dlg__footer">
               <button type="button" className="btn btn--primary btn--small" onClick={finish} disabled={!canFinish}>
                 問診をおえて問診票を見る

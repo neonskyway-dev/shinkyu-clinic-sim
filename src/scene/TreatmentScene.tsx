@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChoiceList } from './ChoiceList';
 import { sfx } from '../audio/sfx';
 import type { CareEvent, CareMood, CareOption } from '../data/careEvents';
 import { careEventsFor, careKey, type Visit } from '../game/care';
@@ -226,7 +227,7 @@ export function TreatmentScene({ patient, appointmentId, visit = 'new', onDone }
             <>
               <span className="dlg__name">院長</span>
               <p className="dlg__prompt">どうしますか？</p>
-              <ul className="dlg__choices">
+              <ChoiceList count={choice.options.length}>
                 {choice.options.map((o) => (
                   <li key={o.id}>
                     <button type="button" className="dlg__choice" onClick={() => choose(beat.kind === 'choice' ? beat.event : 0, o)}>
@@ -235,7 +236,7 @@ export function TreatmentScene({ patient, appointmentId, visit = 'new', onDone }
                     </button>
                   </li>
                 ))}
-              </ul>
+              </ChoiceList>
             </>
           ) : beat?.kind === 'line' ? (
             <>
