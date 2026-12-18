@@ -5,7 +5,7 @@
  *      1日に来る人数は、口コミの評判で決まる（rules.ts の newcomerLimit）
  *   2. 受診を勧めて医療機関で診てもらった患者が、数日後に戻ってくる（再診として通院を再開）
  *   3. 枠が余れば、通院中の患者の再診（回復の遅い順）。経過はこの時点で決まる
- * 満足できずに通院をやめた患者（dropped）は、もう来ない。
+ * 満足できずに通院をやめた患者（dropped）は、しばらく来ない（1〜2週間ほどで、もう一度来てくれる。評判がよいほど早い）。
  */
 import { PATIENTS } from '../data/patients';
 import type { Appointment, GameState } from '../types/game';
@@ -15,6 +15,11 @@ import { difficultyRule } from './difficulty';
 import { relapseDays } from './business';
 import { directorCapacity, flyerActive, getPrice } from './market';
 import { REFERRAL_RETURN_DAYS, SLOT_TIMES, newcomerLimit } from './rules';
+
+/** 通院をやめた方が、もう一度来てくれるまでの日数（口コミの平均がよいと早い） */
+export const COMEBACK_DAYS = 9;
+export const COMEBACK_DAYS_SLOW = 14;
+export const COMEBACK_REVIEW = 3.5;
 
 export interface DayPlan {
   appointments: Appointment[];
@@ -41,6 +46,8 @@ export function planNextDay(state: GameState): DayPlan {
   const seen = new Set(state.appointments.map((a) => a.patientId));
   const relapsed = PATIENTS.filter((p) => {
     const pr = state.progress[p.id];
+    // 通院をやめた方も、評判がよければ、しばらくして「もう一度」と来てくれる
+    if (pr?.status === 'dropped') return day - pr.since >= (state.clinic.review.average >= COMEBACK_REVIEW ? COMEBACK_DAYS : COMEBACK_DAYS_SLOW);
     if (!pr || pr.status !== 'recovered') return false;
     const wait = Math.max(1, relapseDays(state.clinic) + price.relapse - (flyerActive(state) ? 1 : 0));
     if (day - pr.since >= wait) return true;

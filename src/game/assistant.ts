@@ -6,13 +6,15 @@ import { getPatient } from '../data/patients';
 import type { Appointment, GameState } from '../types/game';
 import { CHART_FIELD_LABELS } from '../types/patient';
 import { evaluateAnalysis } from './analysis';
-import { UPGRADES, canBuyUpgrade, dailyRent, todaysExpenses } from './business';
+import { UPGRADES, canBuyUpgrade, todaysExpenses } from './business';
 import { bestPolicy, evaluateCheckup, POLICIES, type PolicyId } from './checkup';
 import { evaluateConsideration, getCircumstance } from './circumstance';
 import { canEndDay, todaysAppointments } from './day';
 import { difficultyRule } from './difficulty';
 import { formatMoney } from './format';
 import { getNextRank } from './rules';
+import { getNextStage, getStage } from '../data/stages';
+import { FATIGUE, demand } from './market';
 import { tierOf } from './treatment';
 
 const hints = (state: GameState) => difficultyRule(state.settings.difficulty).hints;
@@ -20,7 +22,10 @@ const hints = (state: GameState) => difficultyRule(state.settings.difficulty).hi
 /** 今日やること。 */
 export function todayAdvice(state: GameState): string[] {
   const today = todaysAppointments(state);
-  if (today.length === 0) return ['今日はご予約がありません。', '帳簿で経営の数字を見直したら、「本日の診療を終える」で明日へ進みましょう。'];
+  if (today.length === 0) {
+    if (state.biz.closedOn === state.day) return ['今日は休診日です。ゆっくり休んでくださいね。', '「本日の診療を終える」で明日へ進みましょう。'];
+    return ['今日はご予約がありません。', '通院をやめた方も、しばらくするともう一度来てくださいます。帳簿の「方針」でチラシをまくと、早く戻ってきてくれますよ。', '「本日の診療を終える」で明日へ進みましょう。'];
+  }
   if (canEndDay(state)) return ['今日の患者さんは、みなさんお帰りになりました。おつかれさまです！', '「本日の診療を終える」で決算をしましょう。'];
   const lines: string[] = [];
   const count = (f: (a: Appointment) => boolean) => today.filter(f).length;
@@ -99,7 +104,7 @@ export function businessAdvice(state: GameState): string[] {
   const level = hints(state);
   if (level === 'none') return ['本格モードでは、経営の助言はできないんです。', '帳簿の数字が、いちばんの手がかりです。'];
   const lines: string[] = [];
-  const fixed = dailyRent(state) + todaysExpenses(state).wages;
+  const fixed = todaysExpenses(state).fixed;
   const recent = state.ledger.slice(-3);
   const avg = recent.length ? Math.round(recent.reduce((s, l) => s + l.profit, 0) / recent.length) : 0;
   lines.push(`毎日かならず出ていくお金（固定費）は ${formatMoney(fixed)} です。`);
@@ -112,8 +117,16 @@ export function businessAdvice(state: GameState): string[] {
   } else lines.push('まずは今日1日、診療をして決算をしてみましょう。数字が出たら、また相談してください。');
   const { review } = state.clinic;
   if (review.count >= 3 && review.average < 4) lines.push(`口コミの平均が ${review.average.toFixed(1)} です。4.0 を下回ると、新しい患者さんが来にくくなります。`);
-  const affordable = UPGRADES.filter((u) => canBuyUpgrade({ ...state.clinic, money: state.clinic.money - fixed * 7 }, u.id));
-  if (affordable.length) lines.push(`1週間ぶんの固定費を残しても、「${affordable[0].label}」に投資できます。帳簿の「設備」から導入できます。`);
+  const affordable = UPGRADES.filter((u) => canBuyUpgrade({ ...state.clinic, money: state.clinic.money - fixed * 7 }, u.id, state.stage));
+  if (affordable.length) lines.push(`1週間ぶんの固定費を残しても、「${affordable[0].label}」に投資できます。帳簿の「院づくり」から導入できます。`);
+  if (state.director.fatigue >= FATIGUE.tired) lines.push('院長、お疲れがたまっています。帳簿の「方針」で、明日を休診日にしませんか？');
+  const stage = getNextStage(state.stage);
+  if (stage && state.clinic.rankLevel >= stage.minRank) {
+    if (state.clinic.money >= stage.moveCost + fixed * 7) lines.push(`「${stage.label}」に移れるだけのお金がたまりました。固定費は上がりますが、できることが増えます。帳簿の「院づくり」をどうぞ。`);
+    else lines.push(`「${stage.label}」に移るには ${formatMoney(stage.moveCost)} が必要です。運転資金も残しておきましょうね。`);
+  }
+  const room = getStage(state.stage).maxTherapists - state.staff.length;
+  if (room > 0 && demand(state) >= 5) lines.push(`院に来たい方が、1日に${demand(state)}名ほどいらっしゃいます。施術スタッフを雇うと、その方たちを診られます。`);
   const next = getNextRank(state.clinic.rankLevel);
   if (next?.requirement) lines.push(`次の施設ランクは、来院のべ${next.requirement.patients}名・口コミ${next.requirement.review.toFixed(1)}以上が目安です。`);
   return lines;

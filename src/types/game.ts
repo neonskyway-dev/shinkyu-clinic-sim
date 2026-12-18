@@ -256,6 +256,8 @@ export interface GameState {
   event: { id: string; day: number; choice?: string } | null;
   effects: Effect[];
   branch: BranchState | null;
+  /** 第1章（開業1か月）の成績。30日目の終わりに決まる */
+  chapter?: { grade: string; title: string; score: number; profit: number };
   /** 第1章（開業1か月）の成績発表を見た */
   chapterDone: boolean;
   /** 何周目か（1＝はじめて） */

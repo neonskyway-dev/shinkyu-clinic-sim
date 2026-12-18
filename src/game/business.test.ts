@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState, gameReducer } from '../state/reducer';
 import { parseSave } from '../state/storage';
 import { SAVE_VERSION, type GameState } from '../types/game';
-import { GOAL_DAYS, RENT_PER_DAY, SUPPLY_PER_PATIENT, UPGRADES, canBuyUpgrade, finalResult, todaysExpenses } from './business';
+import { GOAL_DAYS, dailyRent, SUPPLY_PER_PATIENT, UPGRADES, canBuyUpgrade, finalResult, todaysExpenses } from './business';
 import { dailyCapacity } from './rules';
 
 const open = () => gameReducer(createInitialState(), { type: 'openClinic', name: 'テスト院' });
@@ -12,13 +12,14 @@ const emptyDay = (s: GameState): GameState => ({ ...s, appointments: s.appointme
 describe('経費', () => {
   it('1日の終わりに家賃を払い、収支が記録される', () => {
     const s = gameReducer(emptyDay(open()), { type: 'endDay' });
-    expect(s.clinic.money).toBe(createInitialState().clinic.money - RENT_PER_DAY);
-    expect(s.ledger).toMatchObject([{ day: 1, patients: 0, revenue: 0, expenses: RENT_PER_DAY, profit: -RENT_PER_DAY }]);
+    const rent = dailyRent(open());
+    expect(s.clinic.money).toBe(createInitialState().clinic.money - rent);
+    expect(s.ledger).toMatchObject([{ day: 1, patients: 0, revenue: 0, expenses: rent, profit: -rent }]);
   });
 
   it('診た患者の数だけ消耗品費、スタッフがいれば日給がかかる', () => {
     let s = open();
-    s = { ...s, clinic: { ...s.clinic, rankLevel: 2 } };
+    s = { ...s, stage: 2, clinic: { ...s.clinic, rankLevel: 2 } };
     s = gameReducer(s, { type: 'buyUpgrade', id: 'staff' });
     const treated = { ...s, appointments: s.appointments.map((a) => ({ ...a, status: 'treated' as const })) };
     const e = todaysExpenses(treated);
@@ -28,7 +29,7 @@ describe('経費', () => {
 
   it('所持金が尽きると閉院し、それ以上は進まない', () => {
     let s = emptyDay(open());
-    s = { ...s, clinic: { ...s.clinic, money: RENT_PER_DAY - 1 } };
+    s = { ...s, clinic: { ...s.clinic, money: dailyRent(s) - 1 } };
     s = gameReducer(s, { type: 'endDay' });
     expect(s.status).toBe('bankrupt');
     expect(gameReducer(s, { type: 'endDay' })).toBe(s);
@@ -37,10 +38,14 @@ describe('経費', () => {
   it(`${GOAL_DAYS}日目を終えると営業が終わり、成績が出る`, () => {
     let s = emptyDay({ ...open(), day: GOAL_DAYS });
     s = gameReducer(s, { type: 'endDay' });
-    expect(s.status).toBe('finished');
-    expect(s.day).toBe(GOAL_DAYS);
-    const r = finalResult(s, s.initialMoney);
-    expect(['S', 'A', 'B', 'C']).toContain(r.grade);
+    // 第1章の成績が出て、営業はそのまま続く
+    expect(s.status).toBe('playing');
+    expect(s.day).toBe(GOAL_DAYS + 1);
+    expect(['S', 'A', 'B', 'C']).toContain(s.chapter?.grade);
+    expect(s.chapter).toEqual(finalResult({ ...s, day: GOAL_DAYS }, s.initialMoney));
+    expect(gameReducer(s, { type: 'retire' })).toBe(s);
+    s = gameReducer(s, { type: 'continueChapter' });
+    expect(gameReducer(s, { type: 'retire' }).status).toBe('finished');
   });
 });
 

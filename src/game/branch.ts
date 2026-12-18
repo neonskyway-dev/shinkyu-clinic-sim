@@ -4,7 +4,7 @@
  */
 import type { GameState } from '../types/game';
 
-export const BRANCH = { cost: 1_500_000, minStage: 3, minRank: 4, minManagerLevel: 3 } as const;
+export const BRANCH = { cost: 1_200_000, minStage: 3, minRank: 4, minManagerLevel: 3 } as const;
 
 /** 分院の1日の利益（調子が悪いと赤字にもなる） */
 export function branchDaily(state: Pick<GameState, 'branch' | 'staff' | 'day'>): number {

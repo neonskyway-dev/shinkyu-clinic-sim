@@ -13,7 +13,7 @@ export function DayEndDialog({ onClose, onDone }: { onClose: () => void; onDone?
   const after = state.clinic.money + (ledger.staffRevenue ?? 0) + (ledger.branchProfit ?? 0) - e.total;
   const closed = isClosedToday(state);
   const shown = useCountUp(Math.abs(ledger.profit), 700);
-  const last = state.day >= GOAL_DAYS;
+  const last = state.day === GOAL_DAYS && !state.chapter;
 
   return (
     <div className="modal" role="dialog" aria-labelledby="dayend-title">
@@ -46,7 +46,7 @@ export function DayEndDialog({ onClose, onDone }: { onClose: () => void; onDone?
               onClose();
             }}
           >
-            {last ? '30日間の営業を終える' : '支払って翌日へ'}
+            {last ? '支払って、第1章の成績へ' : '支払って翌日へ'}
           </button>
         </div>
       </div>

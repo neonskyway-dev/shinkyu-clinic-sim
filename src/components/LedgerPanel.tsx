@@ -8,18 +8,19 @@ export function LedgerPanel() {
   const recent = state.ledger.slice(-7).reverse();
   const total = state.ledger.reduce((s, l) => s + l.profit, 0);
   const left = GOAL_DAYS - state.day + 1;
+  const chapter1 = state.day <= GOAL_DAYS;
   return (
     <section className="panel" aria-labelledby="ledger-title">
       <div className="panel__head">
         <h2 id="ledger-title" className="panel__title">収支と目標</h2>
-        <span className="muted">残り {left} 日</span>
+        <span className="muted">{chapter1 ? `第1章 残り ${left} 日` : `${state.day}日目`}</span>
       </div>
       <p className="muted">
-        {GOAL_DAYS}日間の営業で、所持金・口コミ・施設ランクを伸ばしましょう。毎日 {formatMoney(dailyRent(state))} の家賃・光熱費がかかり、所持金が尽きると閉院です。満足できなかった患者さんは通院をやめ、口コミの評判がよいほど新しい患者さんが増えます。
+        {chapter1 ? `はじめの${GOAL_DAYS}日間（第1章）の終わりに、成績が出ます。そのあとも営業は続きます。` : '期限のない営業です。週の目標や実績をめざして、院を育てましょう。'}毎日 {formatMoney(dailyRent(state))} の家賃・光熱費がかかり、所持金が尽きると閉院です。満足できなかった患者さんは通院をやめ、口コミの評判がよいほど新しい患者さんが増えます。
       </p>
-      <div className="goal-bar" aria-label={`${state.day}日目／${GOAL_DAYS}日`}>
+      {chapter1 && <div className="goal-bar" aria-label={`${state.day}日目／${GOAL_DAYS}日`}>
         <span style={{ width: `${Math.min(100, ((state.day - 1) / GOAL_DAYS) * 100)}%` }} />
-      </div>
+      </div>}
       {recent.length > 0 && (
         <table className="ledger-table">
           <thead>

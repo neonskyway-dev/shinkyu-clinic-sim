@@ -2,7 +2,7 @@ import { INITIAL_APPOINTMENTS } from '../data/schedule';
 import { getPatient } from '../data/patients';
 import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
 import { canEndDay, planNextDay } from '../game/day';
-import { GOAL_DAYS, canBuyUpgrade, extraRevenue, getUpgrade, satisfactionBonus, todaysLedger, type UpgradeId } from '../game/business';
+import { GOAL_DAYS, finalResult, canBuyUpgrade, extraRevenue, getUpgrade, satisfactionBonus, todaysLedger, type UpgradeId } from '../game/business';
 import { DELEGATE_PENALTY, delegatePolicy, evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
 import { evaluateConsideration, interviewCtx, pickCircumstance } from '../game/circumstance';
 import { difficultyRule } from '../game/difficulty';
@@ -25,7 +25,7 @@ import { expFor, hasSkill } from '../game/growth';
 import { defaultExtras } from './defaults';
 
 /** 新しく始めるときの院の段階 */
-export const START_STAGE = 2;
+export const START_STAGE = 1;
 
 export type GameAction =
   | { type: 'openClinic'; name: string; difficulty?: Difficulty }
@@ -50,6 +50,8 @@ export type GameAction =
   | { type: 'train'; id: string }
   | { type: 'takeLoan'; id: string }
   | { type: 'repayLoan' }
+  | { type: 'continueChapter' }
+  | { type: 'retire' }
   | { type: 'endDay' }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
@@ -400,6 +402,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, clinic: { ...state.clinic, money: state.clinic.money - cost }, biz: { ...state.biz, loan: null } };
     }
 
+    case 'continueChapter':
+      return state.chapter ? { ...state, chapterDone: true } : state;
+
+    case 'retire':
+      // 院長を引退して、物語を終える（第1章を終えてから）
+      return state.chapterDone && state.status === 'playing' ? { ...state, status: 'finished' } : state;
+
     case 'endDay': {
       if (state.status !== 'playing' || !canEndDay(state)) return state;
       return endDay(state);
@@ -488,7 +497,8 @@ function endDay(state: GameState): GameState {
   };
   closed = { ...closed, memos: [...closed.memos, ...newMemos(closed)] };
   if (clinic.money < 0) return { ...closed, status: 'bankrupt' };
-  if (state.day >= GOAL_DAYS) return { ...closed, status: 'finished' };
+  // 30日目の終わりに、第1章（開業1か月）の成績が決まる。営業はそのまま続く
+  if (state.day === GOAL_DAYS && !closed.chapter) closed = { ...closed, chapter: finalResult(closed, closed.initialMoney) };
   const plan = planNextDay(closed);
   return {
     ...closed,

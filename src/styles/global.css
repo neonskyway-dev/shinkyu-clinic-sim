@@ -2375,3 +2375,34 @@ body {
 /* 帳簿：中身が長くても、カードが画面の中央からずれないようにする */
 .book { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 .book__card { min-height: 0; align-self: center; justify-self: center; }
+
+/* ===== 段階3：建物・スタッフ ===== */
+.stages { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 6px; }
+.stage { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 8px 10px; border: 2px solid var(--line-strong); border-radius: 10px; background: var(--paper, var(--surface)); }
+.stage__no { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: #efe1c6; color: var(--wood-dark); font-size: 0.85rem; }
+.stage p { margin: 0; }
+.stage__name { font-weight: 800; }
+.stage__name em { font-style: normal; font-size: 0.7rem; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--sage); color: #fff; vertical-align: 2px; }
+.stage__desc { font-size: 0.82rem; color: var(--text-sub); }
+.stage__nums { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage.is-now { border-color: var(--wood-dark); background: #fbeed3; }
+.stage.is-now .stage__no { background: var(--wood-dark); color: #fff; }
+.stage.is-past { opacity: 0.6; }
+.stage-move { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.stage-move p { flex: 1 1 260px; margin: 0; font-size: 0.84rem; }
+.staff-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.staff-card { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 2px solid var(--line-strong); border-radius: 12px; background: var(--paper, var(--surface)); box-shadow: 0 3px 0 #d8c09a; }
+.staff-card--new { border-style: dashed; box-shadow: none; }
+.staff-card__face { width: 56px; height: 56px; border-radius: 50%; background: #f3e6cf; border: 2px solid var(--line-strong); object-fit: cover; }
+.staff-card p { margin: 0; }
+.staff-card__name { font-weight: 800; }
+.staff-card__name em { font-style: normal; margin-left: 8px; font-size: 0.8rem; color: var(--wood-dark); }
+.staff-card__tag { margin-left: 8px; font-size: 0.68rem; padding: 1px 7px; border-radius: 999px; background: #e3ecdf; color: #48654f; }
+.staff-card__desc { font-size: 0.82rem; color: var(--text-sub); }
+.staff-card__nums { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.staff-card__act { display: grid; gap: 6px; }
+@media (max-width: 560px) {
+  .staff-card { grid-template-columns: 44px 1fr; }
+  .staff-card__face { width: 44px; height: 44px; }
+  .staff-card__act { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+}

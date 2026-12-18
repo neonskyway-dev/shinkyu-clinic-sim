@@ -59,7 +59,7 @@ describe('院長の疲れと休診日', () => {
   });
 
   it('営業時間をのばすと、受け入れが1つ増える', () => {
-    const s = open();
+    const s = { ...open(), stage: 2 };
     expect(directorCapacity(gameReducer(s, { type: 'setHours', hours: 'long' }))).toBe(directorCapacity(s) + 1);
   });
 });

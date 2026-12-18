@@ -5,6 +5,7 @@
 import type { ClinicState, DailyLedger, GameState } from '../types/game';
 import { todaysAppointments } from './day';
 import { difficultyRule } from './difficulty';
+import { STAGES } from '../data/stages';
 import { branchDaily } from './branch';
 import { directorCapacity, rentFor } from './market';
 import { isClosedToday, staffDay, wageOf, type StaffDay } from './staffing';
@@ -126,6 +127,18 @@ export function todaysLedger(state: GameState): DailyLedger {
   };
 }
 
+/**
+ * 院の値うち：所持金に、建物や設備に使ったお金の一部を足し、借入の残りを引いたもの。
+ * 移転や設備にお金を使っても、成績が不利にならないようにする。
+ */
+export function netWorth(state: GameState): number {
+  const stages = STAGES.filter((s) => s.level <= state.stage && s.level > START_LEVEL).reduce((sum, s) => sum + s.moveCost, 0);
+  const upgrades = state.clinic.upgrades.reduce((sum, id) => sum + (getUpgrade(id)?.cost ?? 0), 0);
+  const loan = state.biz.loan ? state.biz.loan.daily * state.biz.loan.daysLeft : 0;
+  return Math.round(state.clinic.money + stages * 0.8 + upgrades * 0.6 + state.staff.length * 20_000 + (state.branch ? 1_000_000 : 0) - loan);
+}
+const START_LEVEL = 1;
+
 export type Grade = 'S' | 'A' | 'B' | 'C';
 
 export interface FinalResult {
@@ -137,14 +150,14 @@ export interface FinalResult {
 
 /** 30日間の成績。所持金の増減・口コミ・施設ランク・診た患者数で点をつける。 */
 export function finalResult(state: GameState, initialMoney: number): FinalResult {
-  const profit = state.clinic.money - initialMoney;
+  const profit = netWorth(state) - initialMoney;
   const score =
     Math.max(0, Math.min(40, profit / 10_000)) +
     state.clinic.review.average * 6 +
     state.clinic.rankLevel * 5 +
     Math.min(15, state.clinic.totalPatients / 4);
   const rated = score * difficultyRule(state.settings.difficulty).scoreRate;
-  const grade: Grade = rated >= 80 ? 'S' : rated >= 55 ? 'A' : rated >= 40 ? 'B' : 'C';
+  const grade: Grade = rated >= 90 ? 'S' : rated >= 65 ? 'A' : rated >= 45 ? 'B' : 'C';
   const title = {
     S: '地域でいちばん信頼される鍼灸院',
     A: '患者に愛される人気の鍼灸院',

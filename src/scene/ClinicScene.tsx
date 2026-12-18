@@ -9,14 +9,15 @@ import { useGame } from '../state/GameContext';
 import type { Navigate } from '../screens/types';
 import { SceneEngine, loadSceneAssets, type Marker, type ScenePatient, type SceneStaff } from './engine';
 import { AssistantDialogue } from './AssistantDialogue';
-import { ASSISTANT } from '../data/staff';
+import { ASSISTANT, THERAPISTS, getTherapist } from '../data/staff';
+import { getStage } from '../data/stages';
 import { assistantHasTip } from '../game/assistant';
 import { POLICIES } from '../game/checkup';
 import type { LedgerTab } from '../components/LedgerMenu';
 import { CutIn } from '../components/anim';
 import { DayEndDialog } from '../components/DayEndDialog';
 import { WeeklyReport } from '../components/WeeklyReport';
-import { FATIGUE } from '../game/market';
+import { FATIGUE, seasonOf, yearOf } from '../game/market';
 import { isClosedToday } from '../game/staffing';
 import { GOAL_DAYS } from '../game/business';
 import { SceneDialogue } from './SceneDialogue';
@@ -26,12 +27,12 @@ import { Face } from './Face';
 import { sfx } from '../audio/sfx';
 import { FullscreenButton } from '../components/FullscreenButton';
 import { MuteButton } from '../audio/MuteButton';
-import { LAYOUT, VIEW } from './world';
+import { LAYOUT, VIEW, setRoom } from './world';
 
 const BASE = import.meta.env.BASE_URL;
 /** 「N日目」のカードを出した最後の日（画面を行き来しても繰り返さない） */
 let lastAnnouncedDay = 0;
-const SPRITE_IDS = ['director', ASSISTANT.id, ...PATIENTS.map((p) => p.id)];
+const SPRITE_IDS = ['director', ASSISTANT.id, ...THERAPISTS.map((t) => t.id), ...PATIENTS.map((p) => p.id)];
 
 const KEY_DIR: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0],
@@ -55,6 +56,11 @@ function viewZoom(w: number, h: number): number {
 
 export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const { state, dispatch } = useGame();
+  // 院内の見た目：建物と、導入した設備・スタッフの人数で決まる
+  const roomId = getStage(state.stage).room;
+  const owned = [...state.clinic.upgrades, ...state.staff.map((_, i) => `staff:${i + 1}`)];
+  const roomKey = `${roomId}|${owned.join(',')}`;
+  useMemo(() => setRoom(roomId, owned), [roomKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<SceneEngine | null>(null);
   const [dayCard, setDayCard] = useState(lastAnnouncedDay !== state.day);
@@ -105,8 +111,18 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const tip = assistantHasTip(state);
   const sceneStaff = useMemo<SceneStaff[]>(() => {
     const spot = LAYOUT.spots.assistant;
-    return spot ? [{ id: ASSISTANT.id, sprite: ASSISTANT.id, name: ASSISTANT.name, pos: { x: spot.x, y: spot.y }, talk: spot.talk, marker: tip }] : [];
-  }, [tip]);
+    const list: SceneStaff[] = spot ? [{ id: ASSISTANT.id, sprite: ASSISTANT.id, name: ASSISTANT.name, pos: { x: spot.x, y: spot.y }, talk: spot.talk, marker: tip }] : [];
+    // 施術スタッフ（研修や休診の日は、院内にいない）
+    if (!isClosedToday(state)) {
+      state.staff.forEach((m, i) => {
+        const at = LAYOUT.spots.staff?.[i];
+        const t = getTherapist(m.id);
+        if (at && t && (m.trainingUntil ?? 0) < state.day) list.push({ id: m.id, sprite: m.id, name: t.name, pos: { ...at }, talk: { x: at.x, y: at.y - 0.8 } });
+      });
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tip, roomKey, state.staff, state.day, state.biz.closedOn]);
   const sceneStaffRef = useRef(sceneStaff);
   sceneStaffRef.current = sceneStaff;
   useEffect(() => {
@@ -138,6 +154,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     }
   }, [delegated, state.appointments, state.treatments]);
 
+  const talkStaff = (id: string) => (id === ASSISTANT.id ? setAssistant({}) : setBook('shop'));
+
   const interact = useCallback(
     (appointmentId: string) => {
       const ap = state.appointments.find((a) => a.id === appointmentId);
@@ -165,7 +183,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         if (stopped) return;
         engine = new SceneEngine(assets);
         engine.onReach = (id) => interactRef.current(id);
-        engine.onReachStaff = () => setAssistant({});
+        engine.onReachStaff = (id) => (id === ASSISTANT.id ? setAssistant({}) : setBook('shop'));
         engine.setStaff(sceneStaffRef.current);
         engine.onArrive = () => sfx.chime();
         engine.setPatients(scenePatientsRef.current);
@@ -202,8 +220,9 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
       stopped = true;
       cancelAnimationFrame(raf);
       engineRef.current = null;
+      setReady(false);
     };
-  }, []);
+  }, [roomKey]);
 
   useEffect(() => {
     engineRef.current?.setPatients(scenePatients);
@@ -241,7 +260,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
           interactRef.current(n.appointmentId);
         } else if (engineRef.current?.nearbyStaff()) {
           e.preventDefault();
-          setAssistant({});
+          talkStaff(engineRef.current.nearbyStaff()!.id);
         }
       }
     };
@@ -299,7 +318,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             <span className="hud__mark" aria-hidden="true">鍼</span>
             <span className="hud__clinic">
               <b>{state.clinic.name}</b>
-              <small>{state.day}日目<span className="hud__sep">／</span>のこり{GOAL_DAYS - state.day + 1}日</small>
+              <small>{state.day}日目<span className="hud__sep">／</span>{state.day <= GOAL_DAYS ? `のこり${GOAL_DAYS - state.day + 1}日` : `${yearOf(state.day)}年目・${seasonOf(state.day).label}`}</small>
             </span>
           </div>
           <div className="hud__stats">
@@ -344,8 +363,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         )}
         {!dialogueOpen && !near && nearStaff && (
           <div className="scene__actions">
-            <button type="button" className="scene__action" onClick={() => setAssistant({})}>
-              {nearStaff.name}：相談する
+            <button type="button" className="scene__action" onClick={() => talkStaff(nearStaff.id)}>
+              {nearStaff.name}：{nearStaff.id === ASSISTANT.id ? '相談する' : '様子を見る'}
               <kbd>Space</kbd>
             </button>
           </div>

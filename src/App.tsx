@@ -39,6 +39,8 @@ export function App() {
 
   if (!state.initialized) return <SetupScreen />;
   if (state.status !== 'playing') return <EndingScreen />;
+  // 30日目を終えたら、第1章の成績発表。見たあとは、そのまま営業を続けられる
+  if (state.chapter && !state.chapterDone) return <EndingScreen chapter />;
 
   const view = renderScreen();
   return (

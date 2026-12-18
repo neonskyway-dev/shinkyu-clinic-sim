@@ -9,12 +9,14 @@ import { createInitialState, gameReducer } from '../state/reducer';
 import type { GameState } from '../types/game';
 import { getAvailableQuestions, bestQuestionOrder, interviewBudget, shortestQuestionOrder } from './interview';
 import { careEventsFor, careKey, isReferralPlan } from './care';
-import { canBuyUpgrade, type UpgradeId } from './business';
+import { GOAL_DAYS, canBuyUpgrade, type UpgradeId } from './business';
 import { bestPolicy, type PolicyId } from './checkup';
 import { CIRC_QUESTION_ID, CONSIDERATIONS } from '../data/circumstances';
 import { bestConsideration, interviewCtx } from './circumstance';
 import type { Difficulty } from '../types/game';
-import { FATIGUE } from './market';
+import { FATIGUE, demand } from './market';
+import { getNextStage } from '../data/stages';
+import { canHire, hireable } from './staffing';
 
 export interface Player {
   skill: number;
@@ -24,6 +26,8 @@ export interface Player {
   difficulty?: Difficulty;
   /** この日になったら止める（途中の状態を見るため） */
   until?: number;
+  /** false＝移転やスタッフの雇用をしない */
+  grow?: boolean;
 }
 
 
@@ -108,16 +112,23 @@ function playAppointment(s: GameState, appointmentId: string, player: Player): G
   });
 }
 
-/** 開業から営業終了（または閉院）まで遊ぶ。 */
+/** 開業から、第1章の終わり（30日目の決算。until があればその日）か閉院まで遊ぶ。 */
 export function autoplay(player: Player): GameState {
   let s = gameReducer(createInitialState(player.difficulty ?? 'normal', player.seed + 1), { type: 'openClinic', name: 'テスト院' });
-  for (let guard = 0; guard < 400 && s.status === 'playing' && s.day < (player.until ?? Infinity); guard++) {
+  for (let guard = 0; guard < 400 && s.status === 'playing' && s.day < (player.until ?? GOAL_DAYS + 1); guard++) {
     for (const a of s.appointments.filter((x) => x.day === s.day && x.status !== 'treated')) {
       s = playAppointment(s, a.id, player);
     }
     for (const id of player.invest ?? []) {
       // 運転資金（10日分ほど）を残して買う
       if (canBuyUpgrade({ ...s.clinic, money: s.clinic.money - 150_000 }, id, s.stage)) s = gameReducer(s, { type: 'buyUpgrade', id });
+    }
+    // 余裕ができたら、広い場所へ移り、スタッフを雇う（上手な院長ほど、先を見て動く）
+    if (player.grow !== false && player.skill >= 0.5) {
+      const next = getNextStage(s.stage);
+      if (next && s.clinic.rankLevel >= next.minRank && s.clinic.money >= next.moveCost + 120_000) s = gameReducer(s, { type: 'moveStage' });
+      const who = hireable(s)[0];
+      if (who && canHire(s, who.id) && s.clinic.money >= 200_000 && demand(s) >= 5) s = gameReducer(s, { type: 'hire', id: who.id });
     }
     // 週の決算を見て、次の目標を決める。疲れがたまったら、明日は休む
     if (s.week.pending !== null) s = gameReducer(s, { type: 'closeWeek', goal: 'care' });

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CLINIC_NAME } from '../game/rules';
 import { PATIENTS, getPatient } from '../data/patients';
 import { INITIAL_APPOINTMENTS } from '../data/schedule';
-import { FEE_PER_PATIENT, FEE_RETURN, dailyCapacity } from '../game/rules';
+import { FEE_PER_PATIENT, FEE_RETURN } from '../game/rules';
+import { directorCapacity } from '../game/market';
 
 const PATIENTS_COUNT = PATIENTS.length;
 import { createInitialState, gameReducer, withSchedule } from './reducer';
@@ -225,7 +226,7 @@ describe('日の進行', () => {
     const s = gameReducer(afterDay1, { type: 'endDay' });
     const day2 = s.appointments.filter((a) => a.day === 2);
     const unseen = PATIENTS_COUNT - afterDay1.appointments.length;
-    expect(day2).toHaveLength(Math.min(unseen, dailyCapacity(afterDay1.clinic.rankLevel)));
+    expect(day2).toHaveLength(Math.min(unseen, directorCapacity(afterDay1)));
     expect(new Set(day2.map((a) => a.time)).size).toBe(day2.length);
   });
 

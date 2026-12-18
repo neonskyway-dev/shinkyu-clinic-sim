@@ -20,10 +20,10 @@ export interface Stage {
 }
 
 export const STAGES: readonly Stage[] = [
-  { level: 1, room: 'home', label: '自宅の一室', description: '家賃のいらない、小さなはじまり。ベッドは1台、1日3名まで。', rent: 5_000, moveCost: 0, minRank: 1, maxDirector: 3, maxTherapists: 0 },
+  { level: 1, room: 'home', label: '自宅の一室', description: '家賃のいらない、小さなはじまり。ベッドは1台、1日3名まで。', rent: 7_000, moveCost: 0, minRank: 1, maxDirector: 3, maxTherapists: 0 },
   { level: 2, room: 'tenant', label: '駅前のテナント', description: '人通りのある場所へ。1日7名まで診られ、施術スタッフを1名雇える。', rent: 13_000, moveCost: 120_000, minRank: 2, maxDirector: 7, maxTherapists: 1 },
-  { level: 3, room: 'wide', label: '広めのテナント', description: 'ベッドが増え、施術スタッフを2名まで雇える。家賃も大きい。', rent: 24_000, moveCost: 500_000, minRank: 3, maxDirector: 7, maxTherapists: 2 },
-  { level: 4, room: 'own', label: '自分の建物', description: '土地と建物を買う。家賃がなくなり、維持費だけに。施術スタッフは3名まで。', rent: 8_000, moveCost: 2_500_000, minRank: 4, maxDirector: 7, maxTherapists: 3 },
+  { level: 3, room: 'wide', label: '広めのテナント', description: 'ベッドが増え、施術スタッフを2名まで雇える。家賃も大きい。', rent: 24_000, moveCost: 400_000, minRank: 3, maxDirector: 7, maxTherapists: 2 },
+  { level: 4, room: 'own', label: '自分の建物', description: '土地と建物を買う。家賃がなくなり、維持費だけに。施術スタッフは3名まで。', rent: 8_000, moveCost: 1_800_000, minRank: 4, maxDirector: 7, maxTherapists: 3 },
 ];
 
 export function getStage(level: number): Stage {
