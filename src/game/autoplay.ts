@@ -14,6 +14,7 @@ import { bestPolicy, type PolicyId } from './checkup';
 import { CIRC_QUESTION_ID, CONSIDERATIONS } from '../data/circumstances';
 import { bestConsideration, interviewCtx } from './circumstance';
 import type { Difficulty } from '../types/game';
+import { FATIGUE } from './market';
 
 export interface Player {
   skill: number;
@@ -21,6 +22,8 @@ export interface Player {
   /** 設備投資の順番（お金に余裕ができたら買う）。空なら買わない */
   invest?: UpgradeId[];
   difficulty?: Difficulty;
+  /** この日になったら止める（途中の状態を見るため） */
+  until?: number;
 }
 
 
@@ -108,14 +111,17 @@ function playAppointment(s: GameState, appointmentId: string, player: Player): G
 /** 開業から営業終了（または閉院）まで遊ぶ。 */
 export function autoplay(player: Player): GameState {
   let s = gameReducer(createInitialState(player.difficulty ?? 'normal', player.seed + 1), { type: 'openClinic', name: 'テスト院' });
-  for (let guard = 0; guard < 100 && s.status === 'playing'; guard++) {
+  for (let guard = 0; guard < 400 && s.status === 'playing' && s.day < (player.until ?? Infinity); guard++) {
     for (const a of s.appointments.filter((x) => x.day === s.day && x.status !== 'treated')) {
       s = playAppointment(s, a.id, player);
     }
     for (const id of player.invest ?? []) {
       // 運転資金（10日分ほど）を残して買う
-      if (canBuyUpgrade({ ...s.clinic, money: s.clinic.money - 150_000 }, id)) s = gameReducer(s, { type: 'buyUpgrade', id });
+      if (canBuyUpgrade({ ...s.clinic, money: s.clinic.money - 150_000 }, id, s.stage)) s = gameReducer(s, { type: 'buyUpgrade', id });
     }
+    // 週の決算を見て、次の目標を決める。疲れがたまったら、明日は休む
+    if (s.week.pending !== null) s = gameReducer(s, { type: 'closeWeek', goal: 'care' });
+    if (player.skill >= 0.5 && s.director.fatigue >= FATIGUE.tired - 8 && !s.biz.closedTomorrow) s = gameReducer(s, { type: 'setClosedTomorrow', closed: true });
     const next = gameReducer(s, { type: 'endDay' });
     if (next === s) throw new Error(`day ${s.day} could not end`);
     s = next;

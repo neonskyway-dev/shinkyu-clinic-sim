@@ -3,7 +3,7 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** easy＝やさしい / normal＝ふつう / hard＝本格 */
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -28,6 +28,116 @@ export interface DailyLedger {
   revenue: number;
   expenses: number;
   profit: number;
+  /** 以下は v9 から記録（古い日の分にはない） */
+  /** 初診の人数／再診の人数 */
+  newPatients?: number;
+  returnPatients?: number;
+  /** その日に診られた最大の人数（院長＋スタッフ） */
+  capacity?: number;
+  /** 固定費（家賃・人件費・返済）／変動費（消耗品） */
+  fixed?: number;
+  variable?: number;
+  /** スタッフが診た人数と、その売上 */
+  staffPatients?: number;
+  staffRevenue?: number;
+  /** 借入の返済（fixed に含む） */
+  loan?: number;
+  /** 来たい人の数（スタッフのいる日） */
+  demand?: number;
+  /** 休診日 */
+  closed?: boolean;
+  /** 分院からの利益 */
+  branchProfit?: number;
+  /** 満足度の平均（院長が診た分） */
+  satisfaction?: number;
+}
+
+export type PriceId = 'low' | 'std' | 'high';
+
+/** 経営の方針（料金・集客・営業時間・借入）。 */
+export interface BizState {
+  price: PriceId;
+  /** チラシの効果が続く最後の日（0＝なし） */
+  flyerUntil: number;
+  /** 紹介カードを置いている */
+  cards: boolean;
+  hours: 'normal' | 'long';
+  /** 明日を休診日にする */
+  closedTomorrow: boolean;
+  /** 休診日にした日（その日は予約がなく、院長は休む） */
+  closedOn?: number;
+  loan: { principal: number; daily: number; daysLeft: number } | null;
+  /** 紹介で、明日来てくれる人数 */
+  referrals: number;
+}
+
+export interface StaffMember {
+  /** src/data/staff.ts の THERAPISTS の id */
+  id: string;
+  level: number;
+  exp: number;
+  /** 研修で休んでいる最後の日 */
+  trainingUntil?: number;
+}
+
+export interface DirectorState {
+  exp: number;
+  /** 身につけた力（src/data/skills.ts の id） */
+  skills: string[];
+  /** 疲れ（0〜100） */
+  fatigue: number;
+}
+
+export interface WeekState {
+  /** 今週の目標（src/data/weeklyGoals.ts の id） */
+  goal: string | null;
+  /** 決算の報告を待っている週（何週目か）。null＝なし */
+  pending: number | null;
+  log: { week: number; goal: string | null; achieved: boolean }[];
+}
+
+/** 続いている効果（出来事や広告で、数日間つづくもの） */
+export interface Effect {
+  id: string;
+  label: string;
+  /** この日まで続く */
+  until: number;
+  /** 来院の増減（倍率） */
+  demand?: number;
+  /** 満足度の増減 */
+  satisfaction?: number;
+}
+
+export interface BranchState {
+  managerId: string;
+  /** 分院の調子（0〜100） */
+  health: number;
+  openedDay: number;
+}
+
+/** 患者ごとの記録（図鑑） */
+export interface AlbumEntry {
+  visits: number;
+  best: number;
+  graduated: number;
+  /** 手紙をもらった日 */
+  letterDay?: number;
+}
+
+/** 実績の判定に使う、これまでの積み重ね */
+export interface CareerStats {
+  referrals: number;
+  graduated: number;
+  dropped: number;
+  perfect: number;
+  delegated: number;
+  staffPatients: number;
+  /** 黒字が続いている日数と、その最長 */
+  blackStreak: number;
+  bestBlackStreak: number;
+  fullDays: number;
+  eventsHandled: number;
+  daysOff: number;
 }
 
 /** playing＝営業中 / finished＝期限まで営業した / bankrupt＝資金が尽きて閉院 */
@@ -132,4 +242,24 @@ export interface GameState {
   /** この周回の乱数のたね（来院ごとの事情などを決める。周回ごとに変わる） */
   seed: number;
   settings: { difficulty: Difficulty };
+  biz: BizState;
+  /** 院の段階（src/data/stages.ts）。1＝自宅の一室 … */
+  stage: number;
+  staff: StaffMember[];
+  director: DirectorState;
+  /** 読めるようになった経営メモ（src/data/memos.ts の id） */
+  memos: string[];
+  week: WeekState;
+  /** 達成した実績（src/data/achievements.ts の id） */
+  achievements: string[];
+  /** 今日の出来事（選ぶまで choice はない） */
+  event: { id: string; day: number; choice?: string } | null;
+  effects: Effect[];
+  branch: BranchState | null;
+  /** 第1章（開業1か月）の成績発表を見た */
+  chapterDone: boolean;
+  /** 何周目か（1＝はじめて） */
+  cycle: number;
+  album: Record<string, AlbumEntry>;
+  stats: CareerStats;
 }

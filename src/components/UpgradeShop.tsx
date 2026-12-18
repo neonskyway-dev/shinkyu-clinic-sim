@@ -19,6 +19,7 @@ export function UpgradeShop() {
         {UPGRADES.map((u) => {
           const owned = hasUpgrade(clinic, u.id);
           const lockedRank = clinic.rankLevel < (u.minRank ?? 1);
+          const lockedStage = state.stage < (u.minStage ?? 1);
           return (
             <li key={u.id} className={`shop__item${owned ? ' is-owned' : ''}`}>
               <span className="shop__icon" aria-hidden="true">{ICONS[u.id] ?? '🛠️'}</span>
@@ -34,12 +35,12 @@ export function UpgradeShop() {
                   <button
                     type="button"
                     className="btn btn--small"
-                    disabled={!canBuyUpgrade(clinic, u.id) || state.status !== 'playing'}
+                    disabled={!canBuyUpgrade(clinic, u.id, state.stage) || state.status !== 'playing'}
                     onClick={() => {
                       if (window.confirm(`${u.label}（${formatMoney(u.cost)}）を導入しますか？`)) dispatch({ type: 'buyUpgrade', id: u.id });
                     }}
                   >
-                    {lockedRank ? `ランク${u.minRank}から` : '導入する'}
+                    {lockedStage ? '移転してから' : lockedRank ? `ランク${u.minRank}から` : '導入する'}
                   </button>
                 )}
               </div>

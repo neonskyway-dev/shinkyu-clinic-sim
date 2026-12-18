@@ -5,6 +5,9 @@
 import type { ClinicState, DailyLedger, GameState } from '../types/game';
 import { todaysAppointments } from './day';
 import { difficultyRule } from './difficulty';
+import { branchDaily } from './branch';
+import { directorCapacity, rentFor } from './market';
+import { isClosedToday, staffDay, wageOf, type StaffDay } from './staffing';
 
 /** 何日目の終わりで、経営の成績が出るか */
 export const GOAL_DAYS = 30;
@@ -25,14 +28,16 @@ export interface Upgrade {
   daily?: number;
   /** 導入できる施設ランク */
   minRank?: number;
+  /** 導入できる院の段階（自宅の一室では置けないもの） */
+  minStage?: number;
 }
 
 export const UPGRADES: readonly Upgrade[] = [
   { id: 'waiting', label: '待合室の改装', description: '居心地のよい待合室に。患者の満足度 +4', cost: 40_000 },
   { id: 'shop', label: 'セルフケア用品コーナー', description: '温熱グッズなどを販売。1人あたりの売上 +¥800', cost: 60_000 },
   { id: 'web', label: 'ホームページ開設', description: '予約が取りやすくなり、通院を卒業した患者がまた来るまでの日数が 4日→2日 に', cost: 50_000 },
-  { id: 'staff', label: '受付スタッフを雇う', description: '1日の受け入れ +1、待ち時間が減り満足度 +3。日給 ¥3,000', cost: 20_000, daily: 3_000, minRank: 2 },
-  { id: 'bed2', label: '施術ベッドの増設', description: '1日の受け入れ +1', cost: 100_000, minRank: 3 },
+  { id: 'staff', label: '受付スタッフを雇う', description: '1日の受け入れ +1、待ち時間が減り満足度 +3。日給 ¥3,000', cost: 20_000, daily: 3_000, minRank: 2, minStage: 2 },
+  { id: 'bed2', label: '施術ベッドの増設', description: '1日の受け入れ +1', cost: 100_000, minRank: 3, minStage: 2 },
 ];
 
 export function getUpgrade(id: string): Upgrade | undefined {
@@ -43,9 +48,9 @@ export function hasUpgrade(clinic: ClinicState, id: UpgradeId): boolean {
   return clinic.upgrades.includes(id);
 }
 
-export function canBuyUpgrade(clinic: ClinicState, id: UpgradeId): boolean {
+export function canBuyUpgrade(clinic: ClinicState, id: UpgradeId, stage: number = 4): boolean {
   const u = getUpgrade(id);
-  return !!u && !hasUpgrade(clinic, id) && clinic.money >= u.cost && clinic.rankLevel >= (u.minRank ?? 1);
+  return !!u && !hasUpgrade(clinic, id) && clinic.money >= u.cost && clinic.rankLevel >= (u.minRank ?? 1) && stage >= (u.minStage ?? 1);
 }
 
 /** 設備による満足度の上乗せ */
@@ -63,38 +68,61 @@ export function relapseDays(clinic: ClinicState): number {
   return hasUpgrade(clinic, 'web') ? 2 : 4;
 }
 
-/** 1日の固定費（難易度で変わる） */
-export function dailyRent(state: Pick<GameState, 'settings'>): number {
-  return Math.round((RENT_PER_DAY * difficultyRule(state.settings.difficulty).rentRate) / 100) * 100;
+/** 1日の固定費（家賃・光熱費。建物と難易度で変わる） */
+export function dailyRent(state: Pick<GameState, 'settings' | 'stage'>): number {
+  return rentFor(state);
 }
 
 export interface Expenses {
   rent: number;
   supplies: number;
   wages: number;
+  loan: number;
   total: number;
+  /** 固定費（患者が0人でもかかる）と、変動費（患者の数だけかかる） */
+  fixed: number;
+  variable: number;
 }
 
 /** 今日の経費（1日の終わりに支払う）。 */
-export function todaysExpenses(state: GameState): Expenses {
+export function todaysExpenses(state: GameState, staff: StaffDay = staffDay(state)): Expenses {
   const seen = todaysAppointments(state).filter((a) => a.status === 'treated').length;
   const rent = dailyRent(state);
-  const supplies = SUPPLY_PER_PATIENT * seen;
-  const wages = state.clinic.upgrades.reduce((sum, id) => sum + (getUpgrade(id)?.daily ?? 0), 0);
-  return { rent, supplies, wages, total: rent + supplies + wages };
+  const supplies = SUPPLY_PER_PATIENT * (seen + staff.patients);
+  const wages = state.clinic.upgrades.reduce((sum, id) => sum + (getUpgrade(id)?.daily ?? 0), 0) + state.staff.reduce((sum, m) => sum + wageOf(m), 0);
+  const loan = state.biz.loan?.daily ?? 0;
+  const fixed = rent + wages + loan;
+  return { rent, supplies, wages, loan, fixed, variable: supplies, total: fixed + supplies };
 }
 
 /** 今日の収支のまとめ。 */
 export function todaysLedger(state: GameState): DailyLedger {
   const today = todaysAppointments(state);
-  const revenue = today.reduce((sum, a) => sum + (state.treatments[a.id]?.revenue ?? 0), 0);
-  const e = todaysExpenses(state);
+  const staff = staffDay(state);
+  const mine = today.reduce((sum, a) => sum + (state.treatments[a.id]?.revenue ?? 0), 0);
+  const revenue = mine + staff.revenue;
+  const e = todaysExpenses(state, staff);
+  const treated = today.filter((a) => a.status === 'treated');
+  const sats = treated.map((a) => state.treatments[a.id]?.satisfaction ?? 0);
+  const branchProfit = state.branch ? branchDaily(state) : 0;
   return {
     day: state.day,
-    patients: today.filter((a) => a.status === 'treated').length,
+    patients: treated.length + staff.patients,
     revenue,
     expenses: e.total,
-    profit: revenue - e.total,
+    profit: revenue - e.total + branchProfit,
+    newPatients: treated.filter((a) => a.visit === 'new').length,
+    returnPatients: treated.filter((a) => a.visit === 'return').length + staff.patients,
+    capacity: isClosedToday(state) ? 0 : directorCapacity(state) + staff.capacity,
+    fixed: e.fixed,
+    variable: e.variable,
+    loan: e.loan,
+    staffPatients: staff.patients,
+    staffRevenue: staff.revenue,
+    demand: staff.demand,
+    ...(isClosedToday(state) ? { closed: true } : {}),
+    ...(branchProfit ? { branchProfit } : {}),
+    ...(sats.length ? { satisfaction: Math.round(sats.reduce((a, b) => a + b, 0) / sats.length) } : {}),
   };
 }
 

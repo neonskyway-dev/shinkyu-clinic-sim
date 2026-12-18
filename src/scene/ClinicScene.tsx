@@ -15,6 +15,9 @@ import { POLICIES } from '../game/checkup';
 import type { LedgerTab } from '../components/LedgerMenu';
 import { CutIn } from '../components/anim';
 import { DayEndDialog } from '../components/DayEndDialog';
+import { WeeklyReport } from '../components/WeeklyReport';
+import { FATIGUE } from '../game/market';
+import { isClosedToday } from '../game/staffing';
 import { GOAL_DAYS } from '../game/business';
 import { SceneDialogue } from './SceneDialogue';
 import { CheckupDialogue } from './CheckupDialogue';
@@ -73,7 +76,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     setSeenHints(next);
   };
   const [checkupFor, setCheckupFor] = useState<string | null>(null);
-  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book !== null || dayEnd || assistant !== null;
+  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book !== null || dayEnd || assistant !== null || state.week.pending !== null;
 
   const appointments = todaysAppointments(state);
   const scenePatients = useMemo<ScenePatient[]>(
@@ -303,7 +306,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             <span className="hud__stat hud__stat--money"><i aria-hidden="true">¥</i><span className="sr-only">所持金</span>{formatMoney(state.clinic.money).replace('¥', '')}</span>
             <span className="hud__stat hud__stat--star"><i aria-hidden="true">★</i><span className="sr-only">口コミ</span>{state.clinic.review.count > 0 ? state.clinic.review.average.toFixed(1) : '―'}</span>
             <span className="hud__stat hud__stat--rank"><i aria-hidden="true">Lv</i><span className="sr-only">施設ランク</span>{rank.level}</span>
-            <span className="hud__stat hud__stat--people"><i aria-hidden="true">予約</i>{remaining > 0 ? `あと${remaining}名` : '終了'}</span>
+            <span className="hud__stat hud__stat--people"><i aria-hidden="true">予約</i>{isClosedToday(state) ? '休診日' : remaining > 0 ? `あと${remaining}名` : '終了'}</span>
+            {state.director.fatigue >= FATIGUE.tired && <button type="button" className="hud__stat hud__stat--tired" onClick={() => setBook('policy')}><i aria-hidden="true">疲</i>{state.director.fatigue >= FATIGUE.worn ? 'くたくた' : '疲れぎみ'}</button>}
           </div>
           <div className="hud__tools">
             <button type="button" className="hud__book" onClick={() => { sfx.select(); setBook('today'); }}>
@@ -362,6 +366,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         {book && <LedgerMenu initialTab={book} onClose={() => setBook(null)} />}
       </div>
       {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} />}
+      {state.week.pending !== null && state.status === 'playing' && !dayEnd && <WeeklyReport />}
     </main>
   );
 }

@@ -21,6 +21,8 @@ import { difficultyRule } from './difficulty';
 export interface InterviewCtx {
   difficulty?: Difficulty;
   circ?: { id: string; chart: string; answer: Utterance[] };
+  /** 院長の力による、聞ける数の上乗せ */
+  bonus?: number;
 }
 
 export const CIRC_FACT_ID = '__circ';
@@ -61,7 +63,7 @@ export function interviewBudget(patient: Patient, ctx: InterviewCtx = {}): numbe
   const base = baseBudget(patient);
   const min = minCache.get(patient) ?? base;
   // 難易度で増減する（最短の質問数は下回らない）。その日の事情をたずねる分は、1問多く聞ける
-  const adjusted = Math.max(Math.min(min, patient.questions.length), Math.min(patient.questions.length, base + difficultyRule(ctx.difficulty).interviewDelta));
+  const adjusted = Math.max(Math.min(min, patient.questions.length), Math.min(patient.questions.length, base + difficultyRule(ctx.difficulty).interviewDelta + (ctx.bonus ?? 0)));
   return adjusted + (ctx.circ ? 1 : 0);
 }
 

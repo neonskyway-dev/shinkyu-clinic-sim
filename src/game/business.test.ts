@@ -13,7 +13,7 @@ describe('経費', () => {
   it('1日の終わりに家賃を払い、収支が記録される', () => {
     const s = gameReducer(emptyDay(open()), { type: 'endDay' });
     expect(s.clinic.money).toBe(createInitialState().clinic.money - RENT_PER_DAY);
-    expect(s.ledger).toEqual([{ day: 1, patients: 0, revenue: 0, expenses: RENT_PER_DAY, profit: -RENT_PER_DAY }]);
+    expect(s.ledger).toMatchObject([{ day: 1, patients: 0, revenue: 0, expenses: RENT_PER_DAY, profit: -RENT_PER_DAY }]);
   });
 
   it('診た患者の数だけ消耗品費、スタッフがいれば日給がかかる', () => {

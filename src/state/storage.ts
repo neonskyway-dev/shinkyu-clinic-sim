@@ -6,6 +6,7 @@ import { evaluateAnalysis } from '../game/analysis';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
 import { initialScore, trendFor } from '../game/checkup';
+import { fillExtras } from './defaults';
 import { SAVE_VERSION, type ClinicState, type GameState, type TreatmentRecord } from '../types/game';
 
 export const STORAGE_KEY = 'shinkyu-sim:save';
@@ -119,8 +120,14 @@ export function parseSave(raw: string | null): GameState | null {
     if (data && typeof data === 'object' && versionOf(data) === 7) {
       // v7→v8：難易度（これまでのデータは「ふつう」）と、周回ごとの乱数のたね
       const old = data as GameState;
-      data = { ...old, version: SAVE_VERSION, seed: 1 + old.day * 7919 + old.clinic.name.length * 104729, settings: { difficulty: 'normal' } };
+      data = { ...old, version: 8, seed: 1 + old.day * 7919 + old.clinic.name.length * 104729, settings: { difficulty: 'normal' } };
     }
+    if (data && typeof data === 'object' && versionOf(data) === 8) {
+      // v8→v9：経営の方針・院の段階・スタッフ・院長の成長・実績など（足りない項目をはじめの値で埋める）
+      data = { ...fillExtras(data as GameState), version: SAVE_VERSION };
+    }
+    // 同じ版でも、あとから増えた項目があれば埋める
+    if (data && typeof data === 'object' && versionOf(data) === SAVE_VERSION) data = fillExtras(data as GameState);
     return isGameState(data) ? data : null;
   } catch {
     return null;

@@ -13,14 +13,19 @@ import { getNextRank, getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import { sfx } from '../audio/sfx';
 import { GuidePanel } from './GuidePanel';
+import { KpiPanel } from './KpiPanel';
+import { MemoPanel } from './MemoPanel';
+import { PolicyPanel } from './PolicyPanel';
 
-export type LedgerTab = 'today' | 'manage' | 'shop' | 'reviews' | 'guide' | 'system';
+export type LedgerTab = 'today' | 'manage' | 'policy' | 'shop' | 'reviews' | 'memo' | 'guide' | 'system';
 
 const TABS: { id: LedgerTab; label: string }[] = [
   { id: 'today', label: '予約' },
   { id: 'manage', label: '経営' },
+  { id: 'policy', label: '方針' },
   { id: 'shop', label: '設備' },
   { id: 'reviews', label: '口コミ' },
+  { id: 'memo', label: 'メモ' },
   { id: 'guide', label: '手引き' },
   { id: 'system', label: 'その他' },
 ];
@@ -107,9 +112,12 @@ export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => v
                   note={clinic.review.count > 0 ? `${clinic.review.count} 件` : 'まだありません'}
                 />
               </dl>
+              <KpiPanel />
               <LedgerPanel />
             </>
           )}
+          {tab === 'policy' && <PolicyPanel />}
+          {tab === 'memo' && <MemoPanel />}
           {tab === 'shop' && <UpgradeShop />}
           {tab === 'reviews' && <ReviewsPanel appointments={state.appointments} treatments={state.treatments} />}
           {tab === 'guide' && <GuidePanel />}

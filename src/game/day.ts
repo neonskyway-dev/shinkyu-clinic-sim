@@ -13,7 +13,8 @@ import { checkupHidden, trendFor } from './checkup';
 import { pickCircumstance } from './circumstance';
 import { difficultyRule } from './difficulty';
 import { relapseDays } from './business';
-import { REFERRAL_RETURN_DAYS, SLOT_TIMES, dailyCapacity, newcomerLimit } from './rules';
+import { directorCapacity, flyerActive, getPrice } from './market';
+import { REFERRAL_RETURN_DAYS, SLOT_TIMES, newcomerLimit } from './rules';
 
 export interface DayPlan {
   appointments: Appointment[];
@@ -30,14 +31,27 @@ export function canEndDay(state: GameState): boolean {
 
 export function planNextDay(state: GameState): DayPlan {
   const day = state.day + 1;
-  const capacity = dailyCapacity(state.clinic.rankLevel, state.clinic.upgrades);
+  // 休診日にした日は、予約を入れない（通院中の方は、その次の日に来る）
+  if (state.biz.closedTomorrow) return { appointments: [] };
+  const capacity = directorCapacity(state);
+  const price = getPrice(state.biz.price);
+  // 紹介で来る人：卒業した方が、早めにまた来てくれる
+  let referred = state.biz.referrals;
 
   const seen = new Set(state.appointments.map((a) => a.patientId));
   const relapsed = PATIENTS.filter((p) => {
     const pr = state.progress[p.id];
-    return pr && pr.status === 'recovered' && day - pr.since >= relapseDays(state.clinic);
+    if (!pr || pr.status !== 'recovered') return false;
+    const wait = Math.max(1, relapseDays(state.clinic) + price.relapse - (flyerActive(state) ? 1 : 0));
+    if (day - pr.since >= wait) return true;
+    if (referred > 0 && day - pr.since >= 1) {
+      referred--;
+      return true;
+    }
+    return false;
   });
-  const newcomers = [...PATIENTS.filter((p) => !seen.has(p.id)), ...relapsed].slice(0, newcomerLimit(state.clinic.review, capacity));
+  const limit = Math.min(capacity, newcomerLimit(state.clinic.review, capacity) + (price.id === 'low' ? 1 : 0) + (flyerActive(state) ? 1 : 0) + state.biz.referrals);
+  const newcomers = [...PATIENTS.filter((p) => !seen.has(p.id)), ...relapsed].slice(0, limit);
 
   // 医療機関から戻ってくる患者は、待たせずに先に入れる
   const back = PATIENTS.filter((p) => {

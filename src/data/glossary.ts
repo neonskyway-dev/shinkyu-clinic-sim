@@ -37,6 +37,8 @@ export const GLOSSARY: readonly Term[] = [
   { id: 'occupancy', word: '稼働率', kana: 'かどうりつ', group: '経営', text: '1日に診られる人数のうち、実際に予約が埋まった割合。' },
   { id: 'investment', word: '設備投資', group: '経営', text: '先にお金を払って、設備や人を増やすこと。あとから売上や満足度で回収します。' },
   { id: 'loan', word: '借入', kana: 'かりいれ', group: '経営', text: 'お金を借りて、大きな投資にあてること。毎日の返済が固定費に加わります。' },
+  { id: 'demand', word: '来たい人', group: '経営', text: '口コミや料金、季節で決まる、院に来たいと思っている人の数。スタッフが診ます。' },
+  { id: 'fatigue', word: '院長の疲れ', group: '経営', text: '診た人数が多いほどたまり、たまると満足度が下がります。休診日で回復します。' },
 ];
 
 export function getTerm(id: string): Term | undefined {

@@ -10,8 +10,22 @@ import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
 import { careModifier, isReferralPlan, parseCare } from '../game/care';
 import { canAsk, canCompleteInterview } from '../game/interview';
-import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, REFERRAL_RESTART_SCORE, keepsComing } from '../game/rules';
-import { SAVE_VERSION, type Difficulty, type GameState } from '../types/game';
+import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, REFERRAL_RESTART_SCORE } from '../game/rules';
+import { SAVE_VERSION, type Difficulty, type GameState, type PriceId } from '../types/game';
+import { getNextStage } from '../data/stages';
+import { newMemos } from '../data/memos';
+import { getWeeklyGoal, goalAchieved } from '../data/weeklyGoals';
+import { weekOf } from '../game/kpi';
+import { canBorrow, getLoan, payoffAmount } from '../game/loan';
+import { CARDS, FLYER, PRICES, directorCapacity, effectSatisfaction, fatiguePenalty, getPrice, nextFatigue, priced, staysWith } from '../game/market';
+import { HIRE_COST, TRAINING, canHire, canTrain, growStaff, isClosedToday, staffDay } from '../game/staffing';
+import { computeRankLevel, starsFromSatisfaction } from '../game/economy';
+import { chance } from '../game/difficulty';
+import { expFor, hasSkill } from '../game/growth';
+import { defaultExtras } from './defaults';
+
+/** 新しく始めるときの院の段階 */
+export const START_STAGE = 2;
 
 export type GameAction =
   | { type: 'openClinic'; name: string; difficulty?: Difficulty }
@@ -24,6 +38,18 @@ export type GameAction =
   | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[]; careIds?: string[]; considerId?: string }
   | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId; careIds?: string[]; delegated?: boolean }
   | { type: 'buyUpgrade'; id: UpgradeId }
+  | { type: 'setPrice'; price: PriceId }
+  | { type: 'buyFlyer' }
+  | { type: 'buyCards' }
+  | { type: 'setHours'; hours: 'normal' | 'long' }
+  | { type: 'setClosedTomorrow'; closed: boolean }
+  | { type: 'closeWeek'; goal: string | null }
+  | { type: 'moveStage' }
+  | { type: 'hire'; id: string }
+  | { type: 'fire'; id: string }
+  | { type: 'train'; id: string }
+  | { type: 'takeLoan'; id: string }
+  | { type: 'repayLoan' }
   | { type: 'endDay' }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
@@ -52,6 +78,7 @@ export function createInitialState(difficulty: Difficulty = 'normal', seed: numb
     initialMoney: money,
     seed,
     settings: { difficulty },
+    ...defaultExtras(START_STAGE),
   };
 }
 
@@ -189,8 +216,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const appt = state.appointments.find((a) => a.id === action.appointmentId);
       const isReturn = appt?.visit === 'return';
       const before = isReturn ? { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 } : state.clinic;
-      const satisfaction = Math.min(100, result.satisfaction + satisfactionBonus(state.clinic));
-      const fee = (isReturn ? FEE_RETURN : FEE_PER_PATIENT) + extraRevenue(state.clinic);
+      const satisfaction = Math.max(0, Math.min(100, result.satisfaction + satisfactionBonus(state.clinic) + visitModifier(state)));
+      const fee = priced(state, isReturn ? FEE_RETURN : FEE_PER_PATIENT) + extraRevenue(state.clinic);
       const settled = settleTreatment(before, satisfaction, fee);
       const prev = state.progress[patient.id];
       const progress = {
@@ -201,12 +228,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               score: initialScore(result.satisfaction),
               // 施術を見合わせて受診を勧めた患者は、医療機関へ（診てもらったあと戻ってくる）。
               // 満足できなかった患者は、次の予約を入れずに通院をやめる
-              status: isReferralPlan(input.planId) ? ('referred' as const) : keepsComing(satisfaction) ? ('active' as const) : ('dropped' as const),
+              status: isReferralPlan(input.planId) ? ('referred' as const) : stays(state, satisfaction) ? ('active' as const) : ('dropped' as const),
               since: state.day,
             },
       };
       return {
-        ...state,
+        ...afterVisit(state, action.appointmentId, satisfaction),
         progress,
         clinic: settled.clinic,
         appointments: state.appointments.map((a) =>
@@ -258,13 +285,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const care = careIds.length ? parseCare(patient, appt.id, careIds, 'return') : [];
       if (!care) return state;
       const before = { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 };
-      const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic) - (action.delegated ? DELEGATE_PENALTY : 0)));
-      const revenue = result.revenue > 0 ? result.revenue + extraRevenue(state.clinic) : 0;
+      const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic) + visitModifier(state, !!action.delegated) - (action.delegated ? DELEGATE_PENALTY : 0)));
+      const revenue = result.revenue > 0 ? priced(state, result.revenue) + extraRevenue(state.clinic) : 0;
       const settled = settleTreatment(before, satisfaction, revenue);
       // 通院を続ける方針でも、満足できなかった患者は通院をやめる
-      const next = result.next === 'active' && !keepsComing(satisfaction) ? 'dropped' : result.next;
+      const next = result.next === 'active' && !stays(state, satisfaction) ? 'dropped' : result.next;
       return {
-        ...state,
+        ...afterVisit(state, appt.id, satisfaction, !!action.delegated),
         clinic: settled.clinic,
         appointments: state.appointments.map((a) => (a.id === appt.id ? { ...a, status: 'treated', trend, ...(action.delegated ? { delegated: true } : {}) } : a)),
         treatments: {
@@ -297,30 +324,176 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'buyUpgrade': {
       const u = getUpgrade(action.id);
-      if (!u || state.status !== 'playing' || !canBuyUpgrade(state.clinic, action.id)) return state;
+      if (!u || state.status !== 'playing' || !canBuyUpgrade(state.clinic, action.id, state.stage)) return state;
       return {
         ...state,
         clinic: { ...state.clinic, money: state.clinic.money - u.cost, upgrades: [...state.clinic.upgrades, u.id] },
       };
     }
 
+    case 'setPrice':
+      return PRICES.some((p) => p.id === action.price) ? { ...state, biz: { ...state.biz, price: action.price } } : state;
+
+    case 'buyFlyer': {
+      if (state.clinic.money < FLYER.cost || state.biz.flyerUntil >= state.day) return state;
+      // 通院をやめた方のうち何人かが、チラシを見てまた来てくれる（卒業した方と同じく、はじめから診る）
+      let back = FLYER.comeback;
+      const progress = Object.fromEntries(
+        Object.entries(state.progress).map(([id, pr]) => (pr.status === 'dropped' && back-- > 0 ? [id, { ...pr, status: 'recovered' as const, since: state.day - 30 }] : [id, pr])),
+      );
+      return { ...state, progress, clinic: { ...state.clinic, money: state.clinic.money - FLYER.cost }, biz: { ...state.biz, flyerUntil: state.day + FLYER.days } };
+    }
+
+    case 'buyCards':
+      if (state.biz.cards || state.clinic.money < CARDS.cost) return state;
+      return { ...state, clinic: { ...state.clinic, money: state.clinic.money - CARDS.cost }, biz: { ...state.biz, cards: true } };
+
+    case 'setHours':
+      return { ...state, biz: { ...state.biz, hours: action.hours } };
+
+    case 'setClosedTomorrow':
+      return { ...state, biz: { ...state.biz, closedTomorrow: action.closed } };
+
+    case 'closeWeek': {
+      // 週の決算：先週の目標の結果を記録し、ごほうびを受け取り、次の目標を決める
+      const week = state.week.pending;
+      if (week === null) return state;
+      const achieved = goalAchieved(state, state.week.goal, week);
+      const reward = achieved ? getWeeklyGoal(state.week.goal)?.reward ?? 0 : 0;
+      return {
+        ...state,
+        clinic: { ...state.clinic, money: state.clinic.money + reward },
+        week: { goal: getWeeklyGoal(action.goal) ? action.goal : null, pending: null, log: [...state.week.log, { week, goal: state.week.goal, achieved }] },
+      };
+    }
+
+    case 'moveStage': {
+      const next = getNextStage(state.stage);
+      if (!next || state.clinic.money < next.moveCost || state.clinic.rankLevel < next.minRank) return state;
+      return { ...state, stage: next.level, clinic: { ...state.clinic, money: state.clinic.money - next.moveCost } };
+    }
+
+    case 'hire':
+      if (!canHire(state, action.id)) return state;
+      return { ...state, clinic: { ...state.clinic, money: state.clinic.money - HIRE_COST }, staff: [...state.staff, { id: action.id, level: 1, exp: 0 }] };
+
+    case 'fire':
+      return { ...state, staff: state.staff.filter((m) => m.id !== action.id) };
+
+    case 'train':
+      if (!canTrain(state, action.id)) return state;
+      return {
+        ...state,
+        clinic: { ...state.clinic, money: state.clinic.money - TRAINING.cost },
+        staff: state.staff.map((m) => (m.id === action.id ? { ...m, trainingUntil: state.day + TRAINING.days - 1 } : m)),
+      };
+
+    case 'takeLoan': {
+      const l = getLoan(action.id);
+      if (!l || !canBorrow(state, action.id)) return state;
+      return { ...state, clinic: { ...state.clinic, money: state.clinic.money + l.principal }, biz: { ...state.biz, loan: { principal: l.principal, daily: l.daily, daysLeft: l.days } } };
+    }
+
+    case 'repayLoan': {
+      const cost = payoffAmount(state);
+      if (!state.biz.loan || state.clinic.money < cost) return state;
+      return { ...state, clinic: { ...state.clinic, money: state.clinic.money - cost }, biz: { ...state.biz, loan: null } };
+    }
+
     case 'endDay': {
       if (state.status !== 'playing' || !canEndDay(state)) return state;
-      // 1日の終わりに経費を払い、収支を記録する
-      const ledger = todaysLedger(state);
-      const clinic = { ...state.clinic, money: state.clinic.money - ledger.expenses };
-      const closed = { ...state, clinic, ledger: [...state.ledger, ledger] };
-      if (clinic.money < 0) return { ...closed, status: 'bankrupt' };
-      if (state.day >= GOAL_DAYS) return { ...closed, status: 'finished' };
-      const plan = planNextDay(closed);
-      return {
-        ...closed,
-        day: state.day + 1,
-        appointments: [...state.appointments, ...plan.appointments],
-      };
+      return endDay(state);
     }
 
     case 'resetGame':
       return createInitialState(state.settings.difficulty, newSeed());
   }
+}
+
+/** その日の来院に共通する、満足度の増減（料金への納得感・院長の疲れ・出来事・院長の力）。 */
+function visitModifier(state: GameState, delegated = false): number {
+  return getPrice(state.biz.price).satisfaction + effectSatisfaction(state) - (delegated ? 0 : fatiguePenalty(state)) + (!delegated && hasSkill(state, 'warm') ? 2 : 0);
+}
+
+/** 通院を続けてくれるか（院長の「信頼の積み重ね」で、離れにくくなる） */
+function stays(state: GameState, satisfaction: number): boolean {
+  return staysWith(state, satisfaction + (hasSkill(state, 'trust') ? 5 : 0));
+}
+
+/** 診療を終えたあとの、院長の経験・紹介・記録。 */
+function afterVisit(state: GameState, appointmentId: string, satisfaction: number, delegated = false): GameState {
+  const rate = CARDS.rate + (hasSkill(state, 'word') ? 0.2 : 0);
+  const referral = state.biz.cards && satisfaction >= CARDS.above && chance(`${state.seed}:card:${appointmentId}`) < rate;
+  return {
+    ...state,
+    director: delegated ? state.director : { ...state.director, exp: state.director.exp + expFor(satisfaction) },
+    biz: referral ? { ...state.biz, referrals: state.biz.referrals + 1 } : state.biz,
+    stats: {
+      ...state.stats,
+      referrals: state.stats.referrals + (referral ? 1 : 0),
+      perfect: state.stats.perfect + (satisfaction >= 95 ? 1 : 0),
+      delegated: state.stats.delegated + (delegated ? 1 : 0),
+    },
+  };
+}
+
+/** 1日の終わり：スタッフの売上と経費を精算し、成長・疲れ・返済を進めて、翌日の予約を決める。 */
+function endDay(state: GameState): GameState {
+  const ledger = todaysLedger(state);
+  const staff = staffDay(state);
+  const closedToday = isClosedToday(state);
+  const seen = ledger.patients - staff.patients;
+
+  // スタッフの診療：売上・口コミ・来院数に入る。経費を払う
+  let review = state.clinic.review;
+  for (const x of staff.perStaff.filter((p) => p.patients > 0)) {
+    review = { average: (review.average * review.count + starsFromSatisfaction(x.satisfaction)) / (review.count + 1), count: review.count + 1 };
+  }
+  const clinic = {
+    ...state.clinic,
+    money: state.clinic.money + staff.revenue + (ledger.branchProfit ?? 0) - ledger.expenses,
+    totalPatients: state.clinic.totalPatients + staff.patients,
+    review,
+  };
+  clinic.rankLevel = computeRankLevel(clinic);
+
+  const loan = state.biz.loan && state.biz.loan.daysLeft > 1 ? { ...state.biz.loan, daysLeft: state.biz.loan.daysLeft - 1 } : null;
+  const full = !closedToday && seen >= directorCapacity(state) && seen > 0;
+  const black = ledger.profit >= 0;
+  const blackStreak = black ? state.stats.blackStreak + 1 : 0;
+  const week = weekOf(state.day);
+  let closed: GameState = {
+    ...state,
+    clinic,
+    ledger: [...state.ledger, ledger],
+    staff: growStaff(state, staff),
+    director: { ...state.director, fatigue: nextFatigue(state, seen, closedToday) },
+    biz: {
+      ...state.biz,
+      loan,
+      // 今日生まれた紹介は、翌日の予約に入る（予約を決めたあとで 0 に戻す）
+      referrals: state.biz.referrals + staff.perStaff.filter((p) => p.referral).length,
+    },
+    stats: {
+      ...state.stats,
+      staffPatients: state.stats.staffPatients + staff.patients,
+      blackStreak,
+      bestBlackStreak: Math.max(state.stats.bestBlackStreak, blackStreak),
+      fullDays: state.stats.fullDays + (full ? 1 : 0),
+      daysOff: state.stats.daysOff + (closedToday ? 1 : 0),
+    },
+    // 7日ごとに、週の決算（翌朝に報告を見る）。前の報告を見ていなければ、そのまま流す
+    week: state.day % 7 === 0 ? { ...state.week, pending: week } : state.week,
+    effects: state.effects.filter((e) => e.until > state.day),
+  };
+  closed = { ...closed, memos: [...closed.memos, ...newMemos(closed)] };
+  if (clinic.money < 0) return { ...closed, status: 'bankrupt' };
+  if (state.day >= GOAL_DAYS) return { ...closed, status: 'finished' };
+  const plan = planNextDay(closed);
+  return {
+    ...closed,
+    day: state.day + 1,
+    appointments: [...state.appointments, ...plan.appointments],
+    biz: { ...closed.biz, referrals: 0, closedTomorrow: false, ...(closed.biz.closedTomorrow ? { closedOn: state.day + 1 } : {}) },
+  };
 }

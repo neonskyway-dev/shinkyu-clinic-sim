@@ -1,4 +1,4 @@
-import { GOAL_DAYS, RENT_PER_DAY } from '../game/business';
+import { GOAL_DAYS, dailyRent } from '../game/business';
 import { formatMoney } from '../game/format';
 import { useGame } from '../state/GameContext';
 
@@ -15,7 +15,7 @@ export function LedgerPanel() {
         <span className="muted">残り {left} 日</span>
       </div>
       <p className="muted">
-        {GOAL_DAYS}日間の営業で、所持金・口コミ・施設ランクを伸ばしましょう。毎日 {formatMoney(RENT_PER_DAY)} の家賃・光熱費がかかり、所持金が尽きると閉院です。満足できなかった患者さんは通院をやめ、口コミの評判がよいほど新しい患者さんが増えます。
+        {GOAL_DAYS}日間の営業で、所持金・口コミ・施設ランクを伸ばしましょう。毎日 {formatMoney(dailyRent(state))} の家賃・光熱費がかかり、所持金が尽きると閉院です。満足できなかった患者さんは通院をやめ、口コミの評判がよいほど新しい患者さんが増えます。
       </p>
       <div className="goal-bar" aria-label={`${state.day}日目／${GOAL_DAYS}日`}>
         <span style={{ width: `${Math.min(100, ((state.day - 1) / GOAL_DAYS) * 100)}%` }} />

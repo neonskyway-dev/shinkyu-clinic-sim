@@ -65,6 +65,7 @@ export function interviewCtx(state: GameState, appointmentId: string): Interview
   const c = getCircumstance(appt?.circ);
   return {
     difficulty: state.settings.difficulty,
+    bonus: (state.director.skills.includes('listen1') ? 1 : 0) + (state.director.skills.includes('listen2') ? 1 : 0),
     ...(appt && c ? { circ: { id: c.id, chart: c.chart, answer: circumstanceAnswer(c.id, state.seed, appt.patientId, appt.day) } } : {}),
   };
 }
