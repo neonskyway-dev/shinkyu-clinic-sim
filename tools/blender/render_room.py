@@ -1,4 +1,8 @@
-"""院内の背景画像を Blender で描く。  blender -b -P / python render_room.py -- <出力先>"""
+"""院内の絵を Blender で描く。  python render_room.py -- <出力先> [--layout <レイアウトJSON>] [--name <名前>]
+
+出力：<名前>.png（部屋と、床に敷くもの）／<名前>.json（座標の変換と、家具ごとの画像の位置）／
+      props/<名前>/<家具ID>.png（家具ごとの画像。背景は透明で、床に落ちる影つき）
+家具を1つずつ別の画像にするのは、ゲーム側で「奥にいる人は家具に隠れる」を正しく描くため。"""
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
@@ -6,7 +10,10 @@ from common import *
 
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 out = sys.argv[sys.argv.index('--') + 1]
-layout = json.load(open(os.path.join(root, 'src/data/clinicLayout.json')))
+arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+NAME = arg('--name', 'tenant')
+layout = json.load(open(arg('--layout', os.path.join(root, 'src/data/layouts/tenant.json'))))
+STYLE = layout.get('style', {})
 R = layout['room']
 W, D, H = R['w'], R['d'], R['wallH']
 PPU = layout['pxPerUnit']
@@ -20,10 +27,10 @@ scene = reset_scene()
 setup_render(scene, samples=64, transparent=False)
 add_lights(scene, sun_energy=2.4, ambient=1.0)
 
-floor_m = make_material('floor', '#d9bd92', 0.55)
-floor2 = make_material('floor2', '#cfb085', 0.55)
-wall_m = make_material('wall', '#f5eee0', 0.9)
-wall_low = make_material('walllow', '#e4d5b8', 0.9)
+floor_m = make_material('floor', STYLE.get('floor', '#d9bd92'), 0.55)
+floor2 = make_material('floor2', STYLE.get('floor2', '#cfb085'), 0.55)
+wall_m = make_material('wall', STYLE.get('wall', '#f5eee0'), 0.9)
+wall_low = make_material('walllow', STYLE.get('wallLow', '#e4d5b8'), 0.9)
 trim = make_material('trim', '#b98e5c', 0.5)
 
 # 床：板張り
@@ -51,7 +58,7 @@ for w in layout['windows']:
 box('mat', (layout['spots']['door']['x'], 0.3, 0.01), (1.3, 0.8, 0.02), make_material('mat', '#8f7a63', 0.9))
 
 # 看板（壁の飾り）
-box('sign', (6.0, D - 0.08, 2.2), (1.3, 0.04, 0.26), make_material('sign', '#7f9a86', 0.6))
+box('sign', (min(6.0, W - 1.2), D - 0.08, 2.2), (1.3, 0.04, 0.26), make_material('sign', '#7f9a86', 0.6))
 
 
 def build_prop(p):
@@ -114,23 +121,77 @@ def build_prop(p):
         box('rugin', (cx, cy, 0.02), (w - 0.3, d - 0.3, 0.02), make_material('rugin', '#efe3cd', 0.9))
 
 
+FLAT = ('rug',)
 for p in layout['props']:
-    build_prop(p)
+    if p['kind'] in FLAT:
+        build_prop(p)
 
-# 目印の植物をもう1つ、手前左に
-# カメラ：床の手前端が画像の下端に来るように
-target_y = D / 2
 cam_target = (W / 2, D / 2, H * 0.28)
 cam = setup_camera(scene, cam_target, W, IMG_W, IMG_H)
-# 縦の中心を調整して、床の手前端(y=-0.6)〜壁の上端が収まるようにする
-bpy.ops.render.render(write_still=False)
-scene.render.filepath = os.path.join(out, 'clinic.png')
-bpy.ops.render.render(write_still=True)
+bpy.context.view_layer.update()
+os.makedirs(os.path.join(out, 'props', NAME), exist_ok=True)
+if '--props-only' not in sys.argv:
+    scene.render.filepath = os.path.join(out, NAME + '.png')
+    bpy.ops.render.render(write_still=True)
 
 # 座標変換の基準：ワールド原点(0,0,0)の画像上の位置と、y/z 1メートルあたりのピクセル数
 ox, oy = project(scene, cam, (0, 0, 0))
 _, oy_y = project(scene, cam, (0, 1, 0))
 _, oy_z = project(scene, cam, (0, 0, 1))
-meta = {'imgW': IMG_W, 'imgH': IMG_H, 'originX': ox, 'originY': oy, 'pxPerY': oy - oy_y, 'pxPerZ': oy - oy_z}
-json.dump(meta, open(os.path.join(out, 'clinic.json'), 'w'), indent=1)
-print(meta)
+meta = {'imgW': IMG_W, 'imgH': IMG_H, 'originX': ox, 'originY': oy, 'pxPerY': oy - oy_y, 'pxPerZ': oy - oy_z, 'props': {}}
+
+# ---- 家具を1つずつ、透明な背景で描く ----
+shell = list(bpy.data.objects)
+for o in shell:
+    if o.type == 'MESH':
+        o.hide_render = True
+scene.render.film_transparent = True
+bpy.ops.mesh.primitive_plane_add(size=200, location=(W / 2, D / 2, 0))
+catcher = bpy.context.active_object
+catcher.is_shadow_catcher = True
+scene.render.use_border = True
+scene.render.use_crop_to_border = False
+from PIL import Image, ImageDraw, ImageFilter
+only = arg('--only', None)
+for p in layout['props']:
+    if p['kind'] in FLAT:
+        continue
+    before = set(bpy.data.objects)
+    build_prop(p)
+    made = [o for o in bpy.data.objects if o not in before]
+    z0 = p.get('z', 0)
+    m = 0.15
+    xs, ys = [], []
+    for px in (p['x'] - m, p['x'] + p['w'] + m):
+        for py in (p['y'] - m, p['y'] + p['d'] + m):
+            for pz in (0 if z0 == 0 else z0, z0 + p['h'] + 0.45):
+                sx, sy = project(scene, cam, (px, py, pz))
+                xs.append(sx); ys.append(sy)
+    x0, x1 = max(0, int(min(xs))), min(IMG_W, int(max(xs)) + 1)
+    y0, y1 = max(0, int(min(ys))), min(IMG_H, int(max(ys)) + 1)
+    scene.render.border_min_x, scene.render.border_max_x = x0 / IMG_W, x1 / IMG_W
+    scene.render.border_min_y, scene.render.border_max_y = 1 - y1 / IMG_H, 1 - y0 / IMG_H
+    path = os.path.join(out, 'props', NAME, p['id'] + '.png')
+    if not only or p['id'] in only.split(','):
+        catcher.hide_render = True
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        im = Image.open(path).convert('RGBA')
+        if z0 == 0:
+            # 床に落ちる影：足もとの形をぼかして、家具の下に敷く（光の向きに合わせて少し右手前へ）
+            fx0, fy1 = project(scene, cam, (p['x'], p['y'], 0))
+            fx1, fy0 = project(scene, cam, (p['x'] + p['w'], p['y'] + p['d'], 0))
+            mask = Image.new('L', im.size, 0)
+            ImageDraw.Draw(mask).rounded_rectangle((fx0 + 5, fy0 + 6, fx1 + 16, fy1 + 9), radius=8, fill=90)
+            mask = mask.filter(ImageFilter.GaussianBlur(7))
+            shadow = Image.new('RGBA', im.size, (59, 42, 28, 0))
+            shadow.putalpha(mask)
+            im = Image.alpha_composite(shadow, im)
+        bx0, by0, bx1, by1 = im.getchannel('A').point(lambda v: 255 if v > 2 else 0).getbbox()
+        im.crop((bx0, by0, bx1, by1)).save(path)
+        meta['props'][p['id']] = {'x': bx0, 'y': by0, 'w': bx1 - bx0, 'h': by1 - by0}
+    for o in made:
+        bpy.data.objects.remove(o, do_unlink=True)
+
+json.dump(meta, open(os.path.join(out, NAME + '.json'), 'w'), indent=1)
+print({k: v for k, v in meta.items() if k != 'props'}, len(meta['props']), 'props')

@@ -1,9 +1,9 @@
 /**
  * 院内シーンの動かし方と描き方。React には依存しない。
  * 院長と患者は「スプライト」（Blender で描いた4方向×4コマの画像）で表示し、
- * 背景は 1 枚の画像、当たり判定と経路は world.ts が担当する。
+ * 背景は部屋の画像＋家具ごとの画像（奥から順に、人と一緒に重ねて描く）。当たり判定と経路は world.ts が担当する。
  */
-import { LAYOUT, VIEW, dirOf, findPath, nearestWalkable, screenToWorld, stepToward, waitingSpot, worldToScreen, type Dir, type Vec } from './world';
+import { LAYOUT, PROPS, ROOM, VIEW, dirOf, findPath, isWalkable, nearestWalkable, screenToWorld, stepToward, waitingSpot, worldToScreen, type Dir, type Prop, type Vec, type WaitSpot } from './world';
 
 export interface SpriteMeta {
   frameW: number;
@@ -14,6 +14,8 @@ export interface SpriteMeta {
 
 export interface SceneAssets {
   background: HTMLImageElement;
+  /** 家具ごとの画像（家具の id → 画像） */
+  props: Map<string, HTMLImageElement>;
   sprites: Map<string, HTMLImageElement>;
   meta: SpriteMeta;
 }
@@ -39,6 +41,16 @@ interface Actor {
   appear: number; // 0→1 でふわっと現れる
   phase: number; // 呼吸のずれ
   puffTimer: number;
+  /** いすに座っている */
+  sit?: boolean;
+  /** 歩き出すまでの待ち時間（秒） */
+  delay?: number;
+}
+
+/** 施術を終えて帰る患者：受付で会計 → 出口へ */
+interface Leaver extends Actor {
+  stage: 'toCounter' | 'paying' | 'toDoor';
+  wait: number;
 }
 
 interface Fx {
@@ -61,15 +73,22 @@ const NPC_SPEED = 1.9;
 const TALK_DISTANCE = 1.35; // この近さなら話しかけられる
 const DIR_ROW: Record<Dir, number> = { down: 0, left: 1, right: 2, up: 3 };
 const SPRITE_SCALE = 2; // 画像は2倍の解像度で描いてある
+const SEAT_Z = 0.22; // 座ったときに体が上がる高さ（メートル）
+
+/** 重ね順を決める奥行き。この値より奥にいる人は、この家具に隠れる。 */
+export function propDepth(p: Prop): number {
+  return p.y + p.d / 2;
+}
 
 /** 画面を行き来しても位置が保たれるよう、セッション中の位置を覚えておく。 */
-const memory: { doctor: Vec | null; placed: Map<string, Vec> } = { doctor: null, placed: new Map() };
+const memory: { doctor: Vec | null; room: string; placed: Map<string, { spot: WaitSpot; sprite: string }>; left: Set<string> } = { doctor: null, room: '', placed: new Map(), left: new Set() };
 
 export const MARKER_TEXT: Record<Exclude<Marker, null>, string> = { talk: '話す', checkup: '再診', analyze: '分析', treat: '施術' };
 
 export class SceneEngine {
   private doctor: Actor;
   private npcs = new Map<string, Actor & { patient: ScenePatient }>();
+  private leavers: Leaver[] = [];
   private time = 0;
   private fx: Fx[] = [];
   /** 患者のもとへ歩いている最中なら、その予約ID。着いたら onReach が呼ばれる。 */
@@ -86,6 +105,13 @@ export class SceneEngine {
   highlight: string | null = null;
 
   constructor(private assets: SceneAssets) {
+    if (memory.room !== ROOM.id) {
+      // 院内が変わったら、覚えていた位置は使わない
+      memory.room = ROOM.id;
+      memory.doctor = null;
+      memory.placed.clear();
+    }
+    if (memory.doctor && !isWalkable(memory.doctor)) memory.doctor = nearestWalkable(memory.doctor);
     this.doctor = {
       id: 'doctor',
       sprite: 'director',
@@ -99,36 +125,78 @@ export class SceneEngine {
     };
   }
 
-  /** 今日の患者を同期する。新しく来た患者は入口から歩いて入る。 */
+  /** 今日の患者を同期する。新しく来た患者は入口から歩いて入り、施術を終えた患者は会計をして帰る。 */
   setPatients(patients: ScenePatient[]): void {
     const keep = new Set(patients.map((p) => p.appointmentId));
-    for (const id of [...this.npcs.keys()]) if (!keep.has(id)) this.npcs.delete(id);
+    for (const id of [...this.npcs.keys()]) {
+      if (keep.has(id)) continue;
+      const npc = this.npcs.get(id)!;
+      this.npcs.delete(id);
+      this.leave(id, npc.sprite, npc.pos);
+    }
+    // 別の画面（施術など）に行っている間に終わった患者も、戻ってきたときに帰っていく
+    for (const [id, m] of memory.placed) {
+      if (!keep.has(id) && !memory.left.has(id)) this.leave(id, m.sprite, m.spot);
+    }
+    let entering = 0;
     patients.forEach((p, i) => {
-      const spot = waitingSpot(i);
       const existing = this.npcs.get(p.appointmentId);
       if (existing) {
         existing.patient = p;
         existing.marker = p.marker;
         return;
       }
-      const placed = memory.placed.get(p.appointmentId);
+      const placed = memory.placed.has(p.appointmentId);
+      // 前にいた場所があればそこへ。はじめて来たなら、空いている席へ
+      const taken = [...memory.placed.values()].map((m) => m.spot);
+      const free = LAYOUT.spots.waiting.find((w) => !taken.some((t) => t.x === w.x && t.y === w.y));
+      const spot = memory.placed.get(p.appointmentId)?.spot ?? free ?? waitingSpot(i);
       const actor: Actor & { patient: ScenePatient } = {
         id: p.appointmentId,
         sprite: p.patientId,
-        pos: placed ? { ...spot } : { ...LAYOUT.spots.door },
+        pos: placed ? { x: spot.x, y: spot.y } : { ...LAYOUT.spots.door },
         dir: placed ? 'down' : 'up',
-        path: placed ? [] : [...findPath(LAYOUT.spots.door, spot), spot].filter(Boolean),
+        path: placed ? [] : [...findPath(LAYOUT.spots.door, spot), { x: spot.x, y: spot.y }],
         walkClock: 0,
         label: p.name,
         marker: p.marker,
         appear: placed ? 1 : 0,
         phase: i * 1.7,
         puffTimer: 0,
+        sit: placed && !!spot.sit,
+        delay: placed ? 0 : entering++ * 0.9, // 1人ずつ、間をあけて入ってくる
         patient: p,
       };
-      memory.placed.set(p.appointmentId, spot);
+      memory.placed.set(p.appointmentId, { spot, sprite: p.patientId });
       this.npcs.set(p.appointmentId, actor);
     });
+  }
+
+  private leave(id: string, sprite: string, from: Vec): void {
+    if (memory.left.has(id)) return;
+    memory.left.add(id);
+    memory.placed.delete(id);
+    this.leavers.push({
+      id: `leave-${id}`,
+      sprite,
+      pos: { ...from },
+      dir: 'down',
+      path: findPath(from, LAYOUT.spots.counter),
+      walkClock: 0,
+      appear: 1,
+      phase: 0,
+      puffTimer: 0,
+      stage: 'toCounter',
+      wait: 0,
+    });
+  }
+
+  /** 院長が通れない場所にする、立っている患者たち。 */
+  private obstacles(): Vec[] {
+    const out: Vec[] = [];
+    for (const n of this.npcs.values()) if (!n.sit && !n.path.length && n.appear > 0) out.push(n.pos);
+    for (const l of this.leavers) if (l.stage === 'paying') out.push(l.pos);
+    return out;
   }
 
   setHeldDirection(x: number, y: number): void {
@@ -142,9 +210,10 @@ export class SceneEngine {
   /** 床をタップ／クリックしたとき。 */
   walkTo(world: Vec): void {
     this.goal = null;
-    const target = nearestWalkable(world);
+    const obs = this.obstacles();
+    const target = nearestWalkable(world, obs);
     if (!target) return;
-    this.doctor.path = findPath(this.doctor.pos, target);
+    this.doctor.path = findPath(this.doctor.pos, target, obs);
   }
 
   /** 患者をタップしたとき：すぐそばまで歩いて、着いたら話しかける。 */
@@ -155,8 +224,9 @@ export class SceneEngine {
       this.onReach(appointmentId);
       return;
     }
-    const target = nearestWalkable({ x: npc.pos.x, y: npc.pos.y - 0.9 }) ?? npc.pos;
-    this.doctor.path = findPath(this.doctor.pos, target);
+    const obs = this.obstacles();
+    const target = nearestWalkable({ x: npc.pos.x, y: npc.pos.y - 0.9 }, obs) ?? npc.pos;
+    this.doctor.path = findPath(this.doctor.pos, target, obs);
     this.goal = appointmentId;
   }
 
@@ -209,10 +279,14 @@ export class SceneEngine {
     if (this.heldKeys.x || this.heldKeys.y) {
       const len = Math.hypot(this.heldKeys.x, this.heldKeys.y);
       const step = WALK_SPEED * dt;
-      const next = { x: d.pos.x + (this.heldKeys.x / len) * step, y: d.pos.y + (this.heldKeys.y / len) * step };
-      const ok = findPath(d.pos, next).length > 0 && nearestWalkable(next) && Math.hypot(nearestWalkable(next)!.x - next.x, nearestWalkable(next)!.y - next.y) < 0.15;
-      if (ok) {
-        d.dir = dirOf(this.heldKeys.x, this.heldKeys.y, d.dir);
+      const vx = (this.heldKeys.x / len) * step;
+      const vy = (this.heldKeys.y / len) * step;
+      const obs = this.obstacles();
+      // まっすぐ進めないときは、壁や家具に沿ってすべる
+      const tries: Vec[] = [{ x: d.pos.x + vx, y: d.pos.y + vy }, { x: d.pos.x + Math.sign(vx) * step, y: d.pos.y }, { x: d.pos.x, y: d.pos.y + Math.sign(vy) * step }];
+      const next = tries.find((t, i) => (i === 0 || (i === 1 ? vx !== 0 : vy !== 0)) && isWalkable(t, obs));
+      d.dir = dirOf(this.heldKeys.x, this.heldKeys.y, d.dir);
+      if (next) {
         d.pos = next;
         moving = true;
       }
@@ -232,12 +306,17 @@ export class SceneEngine {
 
     // 患者
     for (const npc of this.npcs.values()) {
+      if (npc.delay && npc.delay > 0) {
+        npc.delay -= dt;
+        continue;
+      }
       npc.appear = Math.min(1, npc.appear + dt * 2.5);
       const hadPath = npc.path.length > 0;
       const m = hadPath ? this.advance(npc, NPC_SPEED * dt) : false;
       npc.walkClock = m ? npc.walkClock + dt : 0;
       this.puff(npc, m, dt);
       if (hadPath && !npc.path.length) {
+        npc.sit = !!LAYOUT.spots.waiting.find((w) => w.sit && Math.hypot(w.x - npc.pos.x, w.y - npc.pos.y) < 0.05);
         const s = worldToScreen(npc.pos.x, npc.pos.y, 1.45);
         this.fx.push({ kind: 'emote', x: s.x + 22, y: s.y, age: 0, life: 1.1, text: '♪' });
         this.onArrive();
@@ -245,9 +324,37 @@ export class SceneEngine {
       if (!npc.path.length) {
         // 着いたら、院長のほうを向く（話しかけやすいように）
         const near = this.distanceTo(npc.id) < 3;
-        npc.dir = near ? dirOf(d.pos.x - npc.pos.x, d.pos.y - npc.pos.y, 'down') : 'down';
+        npc.dir = near && !npc.sit ? dirOf(d.pos.x - npc.pos.x, d.pos.y - npc.pos.y, 'down') : 'down';
       }
     }
+
+    // 帰る患者：受付で会計 → 出口へ
+    for (const l of this.leavers) {
+      if (l.stage === 'paying') {
+        l.wait -= dt;
+        l.walkClock = 0;
+        if (l.wait <= 0) {
+          l.stage = 'toDoor';
+          l.path = findPath(l.pos, LAYOUT.spots.door);
+        }
+        continue;
+      }
+      const m = this.advance(l, NPC_SPEED * dt);
+      l.walkClock = m ? l.walkClock + dt : 0;
+      this.puff(l, m, dt);
+      if (!l.path.length) {
+        if (l.stage === 'toCounter') {
+          l.stage = 'paying';
+          l.wait = 1.6;
+          l.dir = 'up';
+          const s = worldToScreen(l.pos.x, l.pos.y, 1.45);
+          this.fx.push({ kind: 'emote', x: s.x + 22, y: s.y, age: 0, life: 1.1, text: '♪' });
+        } else {
+          l.appear = Math.max(0, l.appear - dt * 3);
+        }
+      }
+    }
+    this.leavers = this.leavers.filter((l) => !(l.stage === 'toDoor' && !l.path.length && l.appear <= 0));
   }
 
   /** 歩いている間、足もとにほこりの煙を立てる。 */
@@ -330,9 +437,17 @@ export class SceneEngine {
     ctx.setTransform(z, 0, 0, z, -this.view.x * z, -this.view.y * z);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.assets.background, 0, 0, VIEW.imgW, VIEW.imgH);
-    const actors: Actor[] = [this.doctor, ...this.npcs.values()];
-    actors.sort((a, b) => b.pos.y - a.pos.y); // 奥にいる人から描く
-    for (const a of actors) this.drawActor(ctx, a);
+    // 人と家具を、奥にあるものから順に描く（奥にいる人は、手前の家具に隠れる）
+    const actors: Actor[] = [this.doctor, ...this.npcs.values(), ...this.leavers];
+    const items: { key: number; actor?: Actor; prop?: Prop }[] = [
+      ...actors.map((a) => ({ key: a.sit ? a.pos.y - 0.32 : a.pos.y, actor: a })),
+      ...PROPS.map((p) => ({ key: propDepth(p), prop: p })),
+    ];
+    items.sort((a, b) => b.key - a.key);
+    for (const it of items) {
+      if (it.actor) this.drawActor(ctx, it.actor);
+      else if (it.prop) this.drawProp(ctx, it.prop);
+    }
     this.drawFx(ctx);
     for (const a of actors) if (a.marker) this.drawMarker(ctx, a);
     this.drawHighlight(ctx);
@@ -418,19 +533,28 @@ export class SceneEngine {
     ctx.restore();
   }
 
+  private drawProp(ctx: CanvasRenderingContext2D, p: Prop): void {
+    const img = this.assets.props.get(p.id);
+    const at = VIEW.props[p.id];
+    if (img && at) ctx.drawImage(img, at.x, at.y, at.w, at.h);
+  }
+
   private drawActor(ctx: CanvasRenderingContext2D, a: Actor): void {
     const img = this.assets.sprites.get(a.sprite);
-    if (!img) return;
+    if (!img || a.appear <= 0) return;
     const { frameW, frameH, footX, footY } = this.assets.meta;
-    const s = worldToScreen(a.pos.x, a.pos.y);
-    // 影
-    ctx.save();
-    ctx.globalAlpha = 0.22 * a.appear;
-    ctx.fillStyle = '#3b2a1c';
-    ctx.beginPath();
-    ctx.ellipse(s.x, s.y + 2, 22, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // 座っているときは、いすの座面の高さに腰かける
+    const s = worldToScreen(a.pos.x, a.pos.y, a.sit ? SEAT_Z : 0);
+    if (!a.sit) {
+      // 影
+      ctx.save();
+      ctx.globalAlpha = 0.22 * a.appear;
+      ctx.fillStyle = '#3b2a1c';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 2, 22, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     const moving = a.walkClock > 0;
     const frame = moving ? Math.floor(a.walkClock * 8) % 4 : 0;
     const bob = moving && frame % 2 === 0 ? 0 : moving ? -2 : 0;
@@ -513,18 +637,24 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 export async function loadSceneAssets(spriteIds: string[], base: string): Promise<SceneAssets> {
-  const [background, meta, ...imgs] = await Promise.all([
-    loadImage(`${base}art/clinic.png`),
+  const propIds = PROPS.filter((p) => VIEW.props[p.id]).map((p) => p.id);
+  const [background, meta, sprites, props] = await Promise.all([
+    loadImage(`${base}art/rooms/${ROOM.id}.png`),
     fetch(`${base}art/sprites/meta.json`).then((r) => r.json() as Promise<SpriteMeta>),
-    ...spriteIds.map((id) => loadImage(`${base}art/sprites/${id}.png`)),
+    Promise.all(spriteIds.map((id) => loadImage(`${base}art/sprites/${id}.png`))),
+    Promise.all(propIds.map((id) => loadImage(`${base}art/props/${ROOM.id}/${id}.png`))),
   ]);
-  const sprites = new Map<string, HTMLImageElement>();
-  spriteIds.forEach((id, i) => sprites.set(id, imgs[i] as HTMLImageElement));
-  return { background: background as HTMLImageElement, sprites, meta: meta as SpriteMeta };
+  return {
+    background,
+    meta,
+    sprites: new Map(spriteIds.map((id, i) => [id, sprites[i]])),
+    props: new Map(propIds.map((id, i) => [id, props[i]])),
+  };
 }
 
 /** リセットなどで、覚えていた位置を消す。 */
 export function resetSceneMemory(): void {
   memory.doctor = null;
   memory.placed.clear();
+  memory.left.clear();
 }

@@ -1,40 +1,29 @@
 /**
  * 院内の「世界」の計算（描画・Reactに依存しない純粋な関数）。
- * 座標はメートル。x=右、y=奥。レイアウトは src/data/clinicLayout.json を唯一の元データにする。
+ * 座標はメートル。x=右、y=奥。レイアウトは src/data/layouts/ を唯一の元データにする。
  */
-import layoutJson from '../data/clinicLayout.json';
-import viewJson from '../data/clinicView.json';
+import { DEFAULT_ROOM, getRoom, type Layout, type Prop, type RoomDef, type RoomView, type Vec, type WaitSpot } from '../data/layouts';
 
-export interface Vec {
-  x: number;
-  y: number;
-}
+export type { Prop, Vec, WaitSpot };
 
-export interface Prop {
-  id: string;
-  kind: string;
-  x: number;
-  y: number;
-  w: number;
-  d: number;
-  h: number;
-  solid?: boolean;
-}
-
-export const LAYOUT = layoutJson as unknown as {
-  room: { w: number; d: number; wallH: number };
-  pxPerUnit: number;
-  props: Prop[];
-  windows: { x: number; w: number }[];
-  spots: { door: Vec; doctorStart: Vec; waiting: Vec[] };
-};
-export const VIEW = viewJson as { imgW: number; imgH: number; originX: number; originY: number; pxPerY: number; pxPerZ: number };
+/** いま使っている院内（setRoom で切り替える）。 */
+export let ROOM: RoomDef = getRoom(DEFAULT_ROOM);
+export let LAYOUT: Layout = ROOM.layout;
+export let VIEW: RoomView = ROOM.view;
+/** いま置かれている家具（導入していない設備の家具は含まない） */
+export let PROPS: Prop[] = [];
 
 export const CELL = 0.2; // 経路探索の格子（メートル）
 const BODY = 0.28; // 家具からあける距離
 const MARGIN = 0.35; // 壁からあける距離
 export const MIN_Y = -1.0; // 入口の外（手前）まで歩ける
-const MAX_Y = LAYOUT.room.d - 0.5;
+/** 人のまわりの、ほかの人が入れない半径 */
+export const PERSON_RADIUS = 0.42;
+
+let MAX_Y = 0;
+let COLS = 0;
+let ROWS = 0;
+let BLOCKED: boolean[] = [];
 
 export function worldToScreen(x: number, y: number, z = 0): Vec {
   return { x: VIEW.originX + x * LAYOUT.pxPerUnit, y: VIEW.originY - y * VIEW.pxPerY - z * VIEW.pxPerZ };
@@ -44,9 +33,6 @@ export function worldToScreen(x: number, y: number, z = 0): Vec {
 export function screenToWorld(px: number, py: number): Vec {
   return { x: (px - VIEW.originX) / LAYOUT.pxPerUnit, y: (VIEW.originY - py) / VIEW.pxPerY };
 }
-
-const COLS = Math.ceil(LAYOUT.room.w / CELL);
-const ROWS = Math.ceil((MAX_Y - MIN_Y) / CELL) + 1;
 
 const cellX = (cx: number) => cx * CELL + CELL / 2;
 const cellY = (cy: number) => MIN_Y + cy * CELL + CELL / 2;
@@ -60,15 +46,16 @@ function toCell(p: Vec): { cx: number; cy: number } {
 
 function buildBlocked(): boolean[] {
   const blocked = new Array<boolean>(COLS * ROWS).fill(false);
-  const solids = LAYOUT.props.filter((p) => p.solid !== false);
+  const solids = PROPS.filter((p) => p.solid !== false);
   for (let cy = 0; cy < ROWS; cy++) {
     for (let cx = 0; cx < COLS; cx++) {
       const x = cellX(cx);
       const y = cellY(cy);
       let b = x < MARGIN || x > LAYOUT.room.w - MARGIN || y > MAX_Y;
-      // 入口の外側（y<0）は、床が見えている範囲だけ通れる
       for (const p of solids) {
-        if (x > p.x - BODY && x < p.x + p.w + BODY && y > p.y - BODY && y < p.y + p.d + BODY) b = true;
+        // 小さい家具（丸いすなど）は、あける距離も小さく
+        const body = Math.min(p.w, p.d) < 0.5 ? 0.16 : BODY;
+        if (x > p.x - body && x < p.x + p.w + body && y > p.y - body && y < p.y + p.d + body) b = true;
       }
       blocked[cy * COLS + cx] = b;
     }
@@ -76,15 +63,47 @@ function buildBlocked(): boolean[] {
   return blocked;
 }
 
-const BLOCKED = buildBlocked();
+/** 院内を切り替える。owned＝導入済みの設備（その設備の家具が置かれる）。 */
+export function setRoom(roomId: string = DEFAULT_ROOM, owned: readonly string[] = []): void {
+  ROOM = getRoom(roomId);
+  LAYOUT = ROOM.layout;
+  VIEW = ROOM.view;
+  PROPS = LAYOUT.props.filter((p) => !p.requires || owned.includes(p.requires));
+  MAX_Y = LAYOUT.room.d - 0.5;
+  COLS = Math.ceil(LAYOUT.room.w / CELL);
+  ROWS = Math.ceil((MAX_Y - MIN_Y) / CELL) + 1;
+  BLOCKED = buildBlocked();
+}
+setRoom();
 
-export function isWalkable(p: Vec): boolean {
+/** 立っている人たち（obstacles）のまわりも通れない、として調べるための表を作る。 */
+function withObstacles(obstacles: readonly Vec[]): boolean[] {
+  if (!obstacles.length) return BLOCKED;
+  const b = BLOCKED.slice();
+  const r = Math.ceil(PERSON_RADIUS / CELL);
+  for (const o of obstacles) {
+    const c = toCell(o);
+    for (let cy = c.cy - r; cy <= c.cy + r; cy++) {
+      for (let cx = c.cx - r; cx <= c.cx + r; cx++) {
+        if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) continue;
+        if (Math.hypot(cellX(cx) - o.x, cellY(cy) - o.y) < PERSON_RADIUS) b[cy * COLS + cx] = true;
+      }
+    }
+  }
+  return b;
+}
+
+
+
+export function isWalkable(p: Vec, obstacles: readonly Vec[] = []): boolean {
   const { cx, cy } = toCell(p);
-  return !BLOCKED[cy * COLS + cx];
+  if (BLOCKED[cy * COLS + cx]) return false;
+  return !obstacles.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < PERSON_RADIUS);
 }
 
 /** 歩けない場所を指したとき、いちばん近い歩ける場所に直す。 */
-export function nearestWalkable(p: Vec): Vec | null {
+export function nearestWalkable(p: Vec, obstacles: readonly Vec[] = []): Vec | null {
+  const BLOCKED = withObstacles(obstacles);
   const start = toCell(p);
   let best: { d: number; cx: number; cy: number } | null = null;
   for (let r = 0; r < 12 && !best; r++) {
@@ -100,9 +119,10 @@ export function nearestWalkable(p: Vec): Vec | null {
 }
 
 /** A*（8方向）で経路を求める。歩けない目的地は近くの歩ける場所に直す。到達できなければ空。 */
-export function findPath(from: Vec, to: Vec): Vec[] {
-  const goalPoint = isWalkable(to) ? to : nearestWalkable(to);
-  const startPoint = isWalkable(from) ? from : nearestWalkable(from);
+export function findPath(from: Vec, to: Vec, obstacles: readonly Vec[] = []): Vec[] {
+  const BLOCKED = withObstacles(obstacles);
+  const goalPoint = isWalkable(to, obstacles) ? to : nearestWalkable(to, obstacles);
+  const startPoint = isWalkable(from, obstacles) ? from : nearestWalkable(from, obstacles);
   if (!goalPoint || !startPoint) return [];
   const s = toCell(startPoint);
   const g = toCell(goalPoint);
@@ -131,7 +151,7 @@ export function findPath(from: Vec, to: Vec): Vec[] {
       cells.reverse();
       const pts = cells.map((i) => ({ x: cellX(i % COLS), y: cellY(Math.floor(i / COLS)) }));
       pts[pts.length - 1] = goalPoint;
-      return simplify(pts.slice(1));
+      return simplify(pts.slice(1), obstacles);
     }
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
@@ -156,7 +176,7 @@ export function findPath(from: Vec, to: Vec): Vec[] {
 }
 
 /** 一直線に進める区間をまとめて、経路の点を減らす。 */
-function simplify(pts: Vec[]): Vec[] {
+function simplify(pts: Vec[], obstacles: readonly Vec[]): Vec[] {
   if (pts.length <= 2) return pts;
   const out: Vec[] = [];
   let anchor: Vec | null = null;
@@ -167,7 +187,7 @@ function simplify(pts: Vec[]): Vec[] {
       out.push(pts[i]);
       break;
     }
-    if (!clearLine(anchor, next)) {
+    if (!clearLine(anchor, next, obstacles)) {
       out.push(pts[i]);
       anchor = pts[i];
     }
@@ -175,11 +195,11 @@ function simplify(pts: Vec[]): Vec[] {
   return out;
 }
 
-function clearLine(a: Vec, b: Vec): boolean {
+function clearLine(a: Vec, b: Vec, obstacles: readonly Vec[]): boolean {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (CELL / 2));
   for (let i = 0; i <= n; i++) {
     const t = n === 0 ? 0 : i / n;
-    if (!isWalkable({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })) return false;
+    if (!isWalkable({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, obstacles)) return false;
   }
   return true;
 }
@@ -202,7 +222,7 @@ export function dirOf(dx: number, dy: number, fallback: Dir = 'down'): Dir {
 }
 
 /** 患者の待機位置（その日の何番目の患者か）。入口の外には置かない。 */
-export function waitingSpot(index: number): Vec {
+export function waitingSpot(index: number): WaitSpot {
   const spots = LAYOUT.spots.waiting;
   return spots[index % spots.length];
 }
