@@ -4,7 +4,8 @@ import { DaySummary } from './DaySummary';
 import { Disclaimer } from './Disclaimer';
 import { LedgerPanel } from './LedgerPanel';
 import { ReviewStars } from './ReviewStars';
-import { ReviewsPanel } from './ReviewsPanel';
+import { RecordPanel } from './RecordPanel';
+import { BranchPanel } from './BranchPanel';
 import { StatCard } from './StatCard';
 import { UpgradeShop } from './UpgradeShop';
 import { todaysAppointments } from '../game/day';
@@ -13,6 +14,7 @@ import { getNextRank, getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import { sfx } from '../audio/sfx';
 import { GuidePanel } from './GuidePanel';
+import { skillPoints } from '../game/growth';
 import { ClinicPanel } from './ClinicPanel';
 import { KpiPanel } from './KpiPanel';
 import { MemoPanel } from './MemoPanel';
@@ -25,7 +27,7 @@ const TABS: { id: LedgerTab; label: string }[] = [
   { id: 'manage', label: '経営' },
   { id: 'policy', label: '方針' },
   { id: 'shop', label: '院づくり' },
-  { id: 'reviews', label: '口コミ' },
+  { id: 'reviews', label: '記録' },
   { id: 'memo', label: 'メモ' },
   { id: 'guide', label: '手引き' },
   { id: 'system', label: 'その他' },
@@ -79,6 +81,7 @@ export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => v
               onClick={() => choose(t.id)}
             >
               {t.label}
+              {t.id === 'reviews' && skillPoints(state) > 0 && <i className="book__dot" aria-label="身につけられる力があります" />}
             </button>
           ))}
         </div>
@@ -122,14 +125,30 @@ export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => v
           {tab === 'shop' && (
             <>
               <ClinicPanel onMoved={onClose} />
+              <BranchPanel />
               <UpgradeShop />
             </>
           )}
-          {tab === 'reviews' && <ReviewsPanel appointments={state.appointments} treatments={state.treatments} />}
+          {tab === 'reviews' && <RecordPanel />}
           {tab === 'guide' && <GuidePanel />}
           {tab === 'system' && (
             <div className="book__system">
               <Disclaimer />
+              {state.chapterDone && (
+                <div className="retire">
+                  <p><b>院長を引退する</b></p>
+                  <p className="muted">ここまでの歩みで、結末が決まります。経営メモ・実績・院長の経験の半分を引きついで、2周目を始められます。</p>
+                  <button
+                    type="button"
+                    className="btn btn--small"
+                    onClick={() => {
+                      if (window.confirm('院長を引退して、結末を見ますか？（この院の営業は、ここで終わります）')) dispatch({ type: 'retire' });
+                    }}
+                  >
+                    引退して、結末を見る
+                  </button>
+                </div>
+              )}
               <button type="button" className="btn btn--ghost btn--small" onClick={reset}>
                 データを削除して最初から
               </button>

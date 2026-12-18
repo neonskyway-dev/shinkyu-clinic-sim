@@ -1,5 +1,5 @@
 import { formatMoney } from '../game/format';
-import { CARDS, FATIGUE, FLYER, PRICES, directorCapacity, flyerActive, priced } from '../game/market';
+import { CARDS, FATIGUE, FLYER, PRICES, activeEffects, directorCapacity, flyerActive, priced } from '../game/market';
 import { FEE_PER_PATIENT, FEE_RETURN } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import { sfx } from '../audio/sfx';
@@ -11,8 +11,26 @@ export function PolicyPanel() {
   const { biz, clinic, director } = state;
   const playing = state.status === 'playing';
   const tired = director.fatigue >= FATIGUE.worn ? 'くたくた（満足度 −7）' : director.fatigue >= FATIGUE.tired ? '疲れぎみ（満足度 −3）' : director.fatigue >= 35 ? '少し疲れている' : '元気';
+  const effects = activeEffects(state);
   return (
     <>
+      {effects.length > 0 && (
+        <section className="panel" aria-labelledby="pol-eff">
+          <h2 id="pol-eff" className="panel__title">いま続いていること</h2>
+          <ul className="effects">
+            {effects.map((e) => (
+              <li key={e.id}>
+                <b>{e.label}</b>
+                <span>
+                  {e.demand ? `来院 ${e.demand >= 1 ? '+' : '−'}${Math.round(Math.abs(e.demand - 1) * 100)}%　` : ''}
+                  {e.satisfaction ? `満足度 ${e.satisfaction > 0 ? '+' : '−'}${Math.abs(e.satisfaction)}　` : ''}
+                  あと{e.until - state.day + 1}日
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="panel" aria-labelledby="pol-price">
         <div className="panel__head">
           <h2 id="pol-price" className="panel__title">料金</h2>

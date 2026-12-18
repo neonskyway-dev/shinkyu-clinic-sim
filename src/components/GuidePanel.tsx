@@ -11,6 +11,16 @@ const STEPS = [
   { title: '5. 決算', text: '全員終わったら「本日の診療を終える」。家賃などの経費を払って、翌日へ進みます。' },
 ];
 
+const GROW = [
+  { title: '方針', text: '料金・チラシ・紹介カード・営業時間・休診日・借入を決めます。院長の疲れがたまると満足度が下がるので、ときどき休みましょう。' },
+  { title: '院づくり', text: '自宅の一室から始まり、お金と施設ランクがそろうと広い場所へ移れます。設備やスタッフを増やすと、院内の見た目も変わります。' },
+  { title: 'スタッフと分院', text: 'スタッフは、口コミで決まる「来たい人」を診て売上をつくります。育ったスタッフには、分院をまかせられます。' },
+  { title: '週の決算', text: '7日ごとに、数字をふり返って次の目標を選びます。達成すると、ごほうびが出ます。' },
+  { title: '出来事と季節', text: '朝に出来事が起こることがあります。正解は1つではありません。季節によって、来院の多さも変わります。' },
+  { title: '記録', text: '院長の成長（力を身につける）・実績・患者図鑑・口コミを見られます。' },
+  { title: '第1章と、その先', text: '開業30日目の終わりに成績が出ます。そのあとも営業は続き、「その他」から引退すると、歩みに合った結末になります。' },
+];
+
 /** 帳簿の「手引き」：遊び方・難易度・用語集。 */
 export function GuidePanel() {
   const { state, dispatch } = useGame();
@@ -29,6 +39,17 @@ export function GuidePanel() {
           ))}
         </ol>
         <p className="muted">受付にいる助手に話しかけると、今日やることや、診療のふり返りを教えてくれます。</p>
+      </section>
+      <section className="panel">
+        <h3 className="panel__title">院を育てる</h3>
+        <ol className="guidebook__steps">
+          {GROW.map((s) => (
+            <li key={s.title}>
+              <b>{s.title}</b>
+              <span>{s.text}</span>
+            </li>
+          ))}
+        </ol>
       </section>
       <section className="panel">
         <h3 className="panel__title">難易度</h3>

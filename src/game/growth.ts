@@ -3,7 +3,7 @@ import { SKILLS, getSkill } from '../data/skills';
 import type { GameState } from '../types/game';
 
 /** レベルごとに必要な経験（累計）。レベル n になるには LEVELS[n-2] が必要。 */
-const LEVEL_EXP = [60, 160, 300, 480, 700, 960, 1260, 1600, 2000];
+const LEVEL_EXP = [200, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500];
 
 export function directorLevel(exp: number): number {
   let level = 1;

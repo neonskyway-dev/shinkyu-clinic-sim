@@ -16,7 +16,10 @@ import { bestConsideration, interviewCtx } from './circumstance';
 import type { Difficulty } from '../types/game';
 import { FATIGUE, demand } from './market';
 import { getNextStage } from '../data/stages';
+import { canOpenBranch } from './branch';
 import { canHire, hireable } from './staffing';
+import { getEvent } from '../data/events';
+import { learnable } from './growth';
 
 export interface Player {
   skill: number;
@@ -123,12 +126,25 @@ export function autoplay(player: Player): GameState {
       // 運転資金（10日分ほど）を残して買う
       if (canBuyUpgrade({ ...s.clinic, money: s.clinic.money - 150_000 }, id, s.stage)) s = gameReducer(s, { type: 'buyUpgrade', id });
     }
+    // 朝の出来事：上手な院長は、お金に余裕があれば手を打つ
+    if (s.event && !s.event.choice) {
+      const ev = getEvent(s.event.id)!;
+      const pick = player.skill >= 0.5 && s.clinic.money > 150_000 ? ev.choices[0] : ev.choices[ev.choices.length - 1];
+      s = gameReducer(s, { type: 'chooseEvent', choiceId: pick.id });
+      s = gameReducer(s, { type: 'dismissEvent' });
+    }
+    // レベルが上がったら、力を身につける
+    for (const k of learnable(s)) s = gameReducer(s, { type: 'learnSkill', id: k.id });
     // 余裕ができたら、広い場所へ移り、スタッフを雇う（上手な院長ほど、先を見て動く）
     if (player.grow !== false && player.skill >= 0.5) {
       const next = getNextStage(s.stage);
       if (next && s.clinic.rankLevel >= next.minRank && s.clinic.money >= next.moveCost + 120_000) s = gameReducer(s, { type: 'moveStage' });
       const who = hireable(s)[0];
       if (who && canHire(s, who.id) && s.clinic.money >= 200_000 && demand(s) >= 5) s = gameReducer(s, { type: 'hire', id: who.id });
+      // 分院：育ったスタッフにまかせる。週に一度は見に行く
+      const manager = s.staff.find((m) => canOpenBranch({ ...s, clinic: { ...s.clinic, money: s.clinic.money - 300_000 } }, m.id));
+      if (manager) s = gameReducer(s, { type: 'openBranch', managerId: manager.id });
+      if (s.branch && s.branch.health < 55 && s.director.fatigue < 30) s = gameReducer(s, { type: 'visitBranch' });
     }
     // 週の決算を見て、次の目標を決める。疲れがたまったら、明日は休む
     if (s.week.pending !== null) s = gameReducer(s, { type: 'closeWeek', goal: 'care' });

@@ -113,6 +113,8 @@ export interface BranchState {
   /** 分院の調子（0〜100） */
   health: number;
   openedDay: number;
+  /** 最後に見に行った日（1日1回） */
+  visitedDay?: number;
 }
 
 /** 患者ごとの記録（図鑑） */
@@ -138,6 +140,9 @@ export interface CareerStats {
   fullDays: number;
   eventsHandled: number;
   daysOff: number;
+  loansPaid?: number;
+  /** 出来事ごとの、最後に起こった日 */
+  eventSeen?: Record<string, number>;
 }
 
 /** playing＝営業中 / finished＝期限まで営業した / bankrupt＝資金が尽きて閉院 */
@@ -254,6 +259,8 @@ export interface GameState {
   achievements: string[];
   /** 今日の出来事（選ぶまで choice はない） */
   event: { id: string; day: number; choice?: string } | null;
+  /** 画面でまだ知らせていない、新しい実績 */
+  unseen?: string[];
   effects: Effect[];
   branch: BranchState | null;
   /** 第1章（開業1か月）の成績。30日目の終わりに決まる */
@@ -263,5 +270,9 @@ export interface GameState {
   /** 何周目か（1＝はじめて） */
   cycle: number;
   album: Record<string, AlbumEntry>;
+  /** これまでに見た結末（周回をまたいで残る） */
+  endings?: string[];
+  /** 引退したときの結末 */
+  ending?: string;
   stats: CareerStats;
 }

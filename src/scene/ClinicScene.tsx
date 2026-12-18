@@ -17,6 +17,8 @@ import type { LedgerTab } from '../components/LedgerMenu';
 import { CutIn } from '../components/anim';
 import { DayEndDialog } from '../components/DayEndDialog';
 import { WeeklyReport } from '../components/WeeklyReport';
+import { EventDialog } from '../components/EventDialog';
+import { getAchievement } from '../data/achievements';
 import { FATIGUE, seasonOf, yearOf } from '../game/market';
 import { isClosedToday } from '../game/staffing';
 import { GOAL_DAYS } from '../game/business';
@@ -82,7 +84,9 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     setSeenHints(next);
   };
   const [checkupFor, setCheckupFor] = useState<string | null>(null);
-  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book !== null || dayEnd || assistant !== null || state.week.pending !== null;
+  const eventOpen = !!state.event && state.event.day === state.day && state.week.pending === null && state.status === 'playing';
+  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book !== null || dayEnd || assistant !== null || state.week.pending !== null || eventOpen;
+  const toast = (state.unseen ?? []).length > 0 && !dialogueOpen;
 
   const appointments = todaysAppointments(state);
   const scenePatients = useMemo<ScenePatient[]>(
@@ -386,6 +390,15 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
       </div>
       {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} />}
       {state.week.pending !== null && state.status === 'playing' && !dayEnd && <WeeklyReport />}
+      {eventOpen && !dayEnd && <EventDialog />}
+      {toast && (
+        <div className="ach-toast" role="status">
+          <p className="ach-toast__head">実績を達成！</p>
+          <ul>{(state.unseen ?? []).slice(0, 4).map((id) => <li key={id}><b>★ {getAchievement(id)?.label}</b><small>{getAchievement(id)?.description}</small></li>)}</ul>
+          {(state.unseen ?? []).length > 4 && <p className="muted">ほか {(state.unseen ?? []).length - 4} 件</p>}
+          <button type="button" className="btn btn--small" onClick={() => dispatch({ type: 'ackAchievements' })}>とじる</button>
+        </div>
+      )}
     </main>
   );
 }

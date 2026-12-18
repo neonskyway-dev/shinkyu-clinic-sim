@@ -45,7 +45,7 @@ import { difficultyRule } from '../game/difficulty';
 
 export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
-  const CHECK_BUDGET = difficultyRule(state.settings.difficulty).checkBudget;
+  const CHECK_BUDGET = difficultyRule(state.settings.difficulty).checkBudget + (state.director.skills.includes('insight') ? 1 : 0);
   const appt = state.appointments.find((a) => a.id === appointmentId);
   const patient = appt ? getPatient(appt.patientId) : undefined;
   const progress = patient ? state.progress[patient.id] : undefined;
