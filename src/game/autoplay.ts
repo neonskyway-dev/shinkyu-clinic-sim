@@ -11,12 +11,16 @@ import { getAvailableQuestions, bestQuestionOrder, interviewBudget, shortestQues
 import { careEventsFor, careKey, isReferralPlan } from './care';
 import { canBuyUpgrade, type UpgradeId } from './business';
 import { bestPolicy, type PolicyId } from './checkup';
+import { CIRC_QUESTION_ID, CONSIDERATIONS } from '../data/circumstances';
+import { bestConsideration, interviewCtx } from './circumstance';
+import type { Difficulty } from '../types/game';
 
 export interface Player {
   skill: number;
   seed: number;
   /** 設備投資の順番（お金に余裕ができたら買う）。空なら買わない */
   invest?: UpgradeId[];
+  difficulty?: Difficulty;
 }
 
 
@@ -57,7 +61,10 @@ function playAppointment(s: GameState, appointmentId: string, player: Player): G
   s = gameReducer(s, { type: 'startInterview', appointmentId });
   const order = roll() < player.skill ? bestQuestionOrder(p) : shortestQuestionOrder(p, new Set(p.requiredFacts));
   for (const q of order) s = gameReducer(s, { type: 'askQuestion', appointmentId, questionId: q });
-  const budget = interviewBudget(p);
+  // 上手な人は、その日の事情もたずねる
+  const knowsCirc = !!a.circ && roll() < player.skill;
+  if (knowsCirc) s = gameReducer(s, { type: 'askQuestion', appointmentId, questionId: CIRC_QUESTION_ID });
+  const budget = interviewBudget(p, interviewCtx(s, appointmentId));
   while (s.interviews[appointmentId].askedQuestionIds.length < budget && roll() < 0.5) {
     const open = getAvailableQuestions(p, s.interviews[appointmentId].askedQuestionIds);
     if (!open.length) break;
@@ -93,12 +100,14 @@ function playAppointment(s: GameState, appointmentId: string, player: Player): G
     communicationId: comm.id,
     adviceIds,
     careIds: isReferralPlan(plan.id) ? [] : care('new'),
+    // 事情を聞けていれば合う配慮を選べる。聞けていなければ「いつもどおり」
+    ...(a.circ ? { considerId: knowsCirc ? pick(CONSIDERATIONS, (c) => (c.id === bestConsideration(a.circ) ? 1 : 0)).id : 'usual' } : {}),
   });
 }
 
 /** 開業から営業終了（または閉院）まで遊ぶ。 */
 export function autoplay(player: Player): GameState {
-  let s = gameReducer(createInitialState(), { type: 'openClinic', name: 'テスト院' });
+  let s = gameReducer(createInitialState(player.difficulty ?? 'normal', player.seed + 1), { type: 'openClinic', name: 'テスト院' });
   for (let guard = 0; guard < 100 && s.status === 'playing'; guard++) {
     for (const a of s.appointments.filter((x) => x.day === s.day && x.status !== 'treated')) {
       s = playAppointment(s, a.id, player);

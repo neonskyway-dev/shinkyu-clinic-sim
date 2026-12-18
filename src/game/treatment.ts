@@ -39,7 +39,7 @@ export function canSubmitTreatment(patient: Patient, input: TreatmentInput): boo
 }
 
 export interface TreatmentBreakdownItem {
-  category: '施術の方針' | '患者への声かけ' | '生活アドバイス' | '施術中の気配り';
+  category: '施術の方針' | '患者への声かけ' | '生活アドバイス' | '施術中の気配り' | '今日の配慮';
   option: TreatmentOption;
 }
 
@@ -59,6 +59,8 @@ export function evaluateTreatment(
   input: TreatmentInput,
   /** 施術中の出来事への対応（受診を勧めて施術をしなかったときは空） */
   care: readonly CareChoice[] = [],
+  /** その日の事情への配慮（事情のある来院だけ） */
+  consider: { points: number; label: string; feedback: string } | null = null,
 ): TreatmentResult | null {
   if (!canSubmitTreatment(patient, input)) return null;
   const t = patient.treatment;
@@ -70,6 +72,7 @@ export function evaluateTreatment(
       option: t.advices.find((o) => o.id === id)!,
     })),
     ...care.map((c) => ({ category: '施術中の気配り' as const, option: careAsOption(c) })),
+    ...(consider ? [{ category: '今日の配慮' as const, option: { id: 'consider', label: consider.label, description: '', points: consider.points, feedback: consider.feedback } }] : []),
   ];
   const analysisModifier = ANALYSIS_MODIFIER[analysisRating];
   const raw = items.reduce((sum, i) => sum + i.option.points, 0) + analysisModifier;

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react';
 import type { GameState } from '../types/game';
-import { createInitialState, gameReducer, withSchedule, type GameAction } from './reducer';
+import { createInitialState, gameReducer, newSeed, withSchedule, type GameAction } from './reducer';
 import { localSaveStorage, type SaveStorage } from './storage';
 
 interface GameContextValue {
@@ -19,7 +19,7 @@ export function GameProvider({
 }) {
   const [state, dispatch] = useReducer(gameReducer, undefined, () => {
     const saved = storage.load();
-    return saved ? withSchedule(saved) : createInitialState();
+    return saved ? withSchedule(saved) : createInitialState('normal', newSeed());
   });
 
   useEffect(() => {

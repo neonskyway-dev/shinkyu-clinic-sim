@@ -7,7 +7,12 @@ import { formatMoney } from '../game/format';
 import { getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import type { Navigate } from '../screens/types';
-import { SceneEngine, loadSceneAssets, type Marker, type ScenePatient } from './engine';
+import { SceneEngine, loadSceneAssets, type Marker, type ScenePatient, type SceneStaff } from './engine';
+import { AssistantDialogue } from './AssistantDialogue';
+import { ASSISTANT } from '../data/staff';
+import { assistantHasTip } from '../game/assistant';
+import { POLICIES } from '../game/checkup';
+import type { LedgerTab } from '../components/LedgerMenu';
 import { CutIn } from '../components/anim';
 import { DayEndDialog } from '../components/DayEndDialog';
 import { GOAL_DAYS } from '../game/business';
@@ -18,12 +23,12 @@ import { Face } from './Face';
 import { sfx } from '../audio/sfx';
 import { FullscreenButton } from '../components/FullscreenButton';
 import { MuteButton } from '../audio/MuteButton';
-import { VIEW } from './world';
+import { LAYOUT, VIEW } from './world';
 
 const BASE = import.meta.env.BASE_URL;
 /** 「N日目」のカードを出した最後の日（画面を行き来しても繰り返さない） */
 let lastAnnouncedDay = 0;
-const SPRITE_IDS = ['director', ...PATIENTS.map((p) => p.id)];
+const SPRITE_IDS = ['director', ASSISTANT.id, ...PATIENTS.map((p) => p.id)];
 
 const KEY_DIR: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0],
@@ -32,7 +37,7 @@ const KEY_DIR: Record<string, [number, number]> = {
   ArrowDown: [0, -1], s: [0, -1], S: [0, -1],
 };
 
-const ACTION_LABEL = { talk: '話しかける', checkup: '経過を聞く', analyze: '症例を分析する', treat: '施術を行う' } as const;
+const ACTION_LABEL = { talk: '話しかける', checkup: '経過を聞く', analyze: '症例を分析する', treat: '施術を行う', ask: '相談する' } as const;
 
 /**
  * 表示の大きさに合わせた拡大率（1 で背景の横幅いっぱい）。小さい画面では院長のまわりを拡大して、
@@ -55,7 +60,10 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
   const [near, setNear] = useState<ScenePatient | null>(null);
   const [dialogueFor, setDialogueFor] = useState<string | null>(null);
   const [dayEnd, setDayEnd] = useState(false);
-  const [book, setBook] = useState(false);
+  const [book, setBook] = useState<LedgerTab | null>(null);
+  const [nearStaff, setNearStaff] = useState<SceneStaff | null>(null);
+  // 助手との会話（opening があれば、その報告から始める）
+  const [assistant, setAssistant] = useState<{ opening?: string[] } | null>(null);
   const [seenHints, setSeenHints] = useState<Set<HintId>>(() => loadSeenHints());
   const hint = currentHint(state, seenHints);
   const dismissHint = () => {
@@ -65,7 +73,7 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     setSeenHints(next);
   };
   const [checkupFor, setCheckupFor] = useState<string | null>(null);
-  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book || dayEnd;
+  const dialogueOpen = dialogueFor !== null || checkupFor !== null || book !== null || dayEnd || assistant !== null;
 
   const appointments = todaysAppointments(state);
   const scenePatients = useMemo<ScenePatient[]>(
@@ -89,6 +97,43 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
 
   const scenePatientsRef = useRef(scenePatients);
   scenePatientsRef.current = scenePatients;
+
+  // 院内にいるスタッフ（助手）
+  const tip = assistantHasTip(state);
+  const sceneStaff = useMemo<SceneStaff[]>(() => {
+    const spot = LAYOUT.spots.assistant;
+    return spot ? [{ id: ASSISTANT.id, sprite: ASSISTANT.id, name: ASSISTANT.name, pos: { x: spot.x, y: spot.y }, talk: spot.talk, marker: tip }] : [];
+  }, [tip]);
+  const sceneStaffRef = useRef(sceneStaff);
+  sceneStaffRef.current = sceneStaff;
+  useEffect(() => {
+    engineRef.current?.setStaff(sceneStaff);
+  }, [sceneStaff]);
+
+  /** 再診を助手にまかせる。結果は、助手の報告として出す。 */
+  const delegate = (appointmentId: string) => {
+    const ap = state.appointments.find((a) => a.id === appointmentId);
+    const p = ap && getPatient(ap.patientId);
+    if (!ap || !p) return;
+    sfx.select();
+    dispatch({ type: 'delegateCheckup', appointmentId });
+    setDelegated(appointmentId);
+  };
+  const [delegated, setDelegated] = useState<string | null>(null);
+  useEffect(() => {
+    if (!delegated) return;
+    const ap = state.appointments.find((a) => a.id === delegated);
+    const p = ap && getPatient(ap.patientId);
+    const t = state.treatments[delegated];
+    setDelegated(null);
+    if (!ap || !p) return;
+    if (t) {
+      const policy = POLICIES.find((x) => `checkup:${x.id}` === t.planId);
+      setAssistant({ opening: [`${p.name}さん、わたしがお引き受けしました。`, `方針は「${policy?.label ?? ''}」にしました。満足度は ${t.satisfaction} でした。`] });
+    } else {
+      setAssistant({ opening: [`院長、${p.name}さんなんですが……少し気になるご様子なんです。`, 'この方は、院長が直接お話を聞いてあげてください。'] });
+    }
+  }, [delegated, state.appointments, state.treatments]);
 
   const interact = useCallback(
     (appointmentId: string) => {
@@ -117,6 +162,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         if (stopped) return;
         engine = new SceneEngine(assets);
         engine.onReach = (id) => interactRef.current(id);
+        engine.onReachStaff = () => setAssistant({});
+        engine.setStaff(sceneStaffRef.current);
         engine.onArrive = () => sfx.chime();
         engine.setPatients(scenePatientsRef.current);
         engineRef.current = engine;
@@ -139,6 +186,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             engine.draw(ctx, canvas.width);
             const n = engine.nearbyPatient();
             setNear((prev) => (prev?.appointmentId === n?.appointmentId && prev?.marker === n?.marker ? prev : n));
+            const st = n ? null : engine.nearbyStaff();
+            setNearStaff((prev) => (prev?.id === st?.id ? prev : st));
           }
           last = now;
           raf = requestAnimationFrame(frame);
@@ -187,6 +236,9 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         if (n) {
           e.preventDefault();
           interactRef.current(n.appointmentId);
+        } else if (engineRef.current?.nearbyStaff()) {
+          e.preventDefault();
+          setAssistant({});
         }
       }
     };
@@ -211,7 +263,9 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
     const px = v.x + ((e.clientX - rect.left) / rect.width) * v.w;
     const py = v.y + ((e.clientY - rect.top) / rect.height) * v.h;
     const hit = engine.patientAt(px, py);
+    const staffHit = hit ? null : engine.staffAt(px, py);
     if (hit) engine.walkToPatient(hit);
+    else if (staffHit) engine.walkToStaff(staffHit);
     else engine.walkTo(engine.clientToWorld(px, py));
   };
 
@@ -252,14 +306,14 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
             <span className="hud__stat hud__stat--people"><i aria-hidden="true">予約</i>{remaining > 0 ? `あと${remaining}名` : '終了'}</span>
           </div>
           <div className="hud__tools">
-            <button type="button" className="hud__book" onClick={() => { sfx.select(); setBook(true); }}>
+            <button type="button" className="hud__book" onClick={() => { sfx.select(); setBook('today'); }}>
               <span aria-hidden="true" className="hud__book-icon" />帳簿
             </button>
             <FullscreenButton className="hud__icon" />
             <MuteButton className="hud__icon" />
           </div>
         </header>
-        {hint && !dialogueOpen && ready && !dayCard && !book && (
+        {hint && !dialogueOpen && ready && !dayCard && (
           <div className="guide" role="note">
             <Face id="director" mood="smile" className="guide__face" />
             <p>
@@ -272,12 +326,27 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         {!ready && !error && <div className="scene__loading">院内を準備しています…</div>}
         {error && <div className="scene__loading" role="alert">{error}</div>}
         {!dialogueOpen && near && (
-          <button type="button" className="scene__action" onClick={() => interact(near.appointmentId)}>
-            {near.name}：{ACTION_LABEL[near.marker ?? 'talk']}
-            <kbd>Space</kbd>
-          </button>
+          <div className="scene__actions">
+            <button type="button" className="scene__action" onClick={() => interact(near.appointmentId)}>
+              {near.name}：{ACTION_LABEL[near.marker ?? 'talk']}
+              <kbd>Space</kbd>
+            </button>
+            {near.marker === 'checkup' && appointments.find((a) => a.id === near.appointmentId)?.delegated !== false && (
+              <button type="button" className="scene__action scene__action--sub" onClick={() => delegate(near.appointmentId)}>
+                助手にまかせる
+              </button>
+            )}
+          </div>
         )}
-        {!dialogueOpen && !near && endable && ready && (
+        {!dialogueOpen && !near && nearStaff && (
+          <div className="scene__actions">
+            <button type="button" className="scene__action" onClick={() => setAssistant({})}>
+              {nearStaff.name}：相談する
+              <kbd>Space</kbd>
+            </button>
+          </div>
+        )}
+        {!dialogueOpen && !near && !nearStaff && endable && ready && (
           <button type="button" className="scene__action scene__action--end" onClick={() => setDayEnd(true)}>
             本日の診療を終える（決算）
           </button>
@@ -289,7 +358,8 @@ export function ClinicScene({ navigate }: { navigate: Navigate }) {
         {dialogueFor && (
           <SceneDialogue appointmentId={dialogueFor} navigate={navigate} onClose={() => setDialogueFor(null)} />
         )}
-        {book && <LedgerMenu onClose={() => setBook(false)} />}
+        {assistant && <AssistantDialogue opening={assistant.opening} onClose={() => setAssistant(null)} onOpenGuide={() => { setAssistant(null); setBook('guide'); }} />}
+        {book && <LedgerMenu initialTab={book} onClose={() => setBook(null)} />}
       </div>
       {dayEnd && <DayEndDialog onClose={() => setDayEnd(false)} />}
     </main>

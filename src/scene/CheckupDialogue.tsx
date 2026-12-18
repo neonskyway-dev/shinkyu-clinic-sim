@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommandWindow, Pips } from './CommandWindow';
 import { getPatient } from '../data/patients';
-import { CHECK_BUDGET, CHECK_QUESTIONS, POLICIES, checkAnswer, checkupLines, evaluateCheckup, trendFor, type CheckQuestionId, type PolicyId } from '../game/checkup';
+import { CHECK_QUESTIONS, POLICIES, checkAnswer, checkupLines, evaluateCheckup, trendFor, type CheckQuestionId, type PolicyId } from '../game/checkup';
 import { reviewComment } from '../game/economy';
 import { formatMoney } from '../game/format';
 import { getRank, keepsComing } from '../game/rules';
@@ -41,8 +41,11 @@ function afterReferralLines(redFlag: boolean): Line[] {
  * 再診：患者の経過の報告を聞き、方針を選ぶ。
  * 経過（よくなった／変わらない／悪くなった）は表示せず、話の内容から判断する。
  */
+import { difficultyRule } from '../game/difficulty';
+
 export function CheckupDialogue({ appointmentId, onClose }: { appointmentId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
+  const CHECK_BUDGET = difficultyRule(state.settings.difficulty).checkBudget;
   const appt = state.appointments.find((a) => a.id === appointmentId);
   const patient = appt ? getPatient(appt.patientId) : undefined;
   const progress = patient ? state.progress[patient.id] : undefined;

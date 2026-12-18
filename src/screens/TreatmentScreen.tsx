@@ -12,9 +12,12 @@ import { buildChart } from '../game/interview';
 import { stableShuffle } from '../game/shuffle';
 import { canSubmitTreatment, evaluateTreatment } from '../game/treatment';
 import { isReferralPlan, parseCare } from '../game/care';
+import { CONSIDERATIONS } from '../data/circumstances';
+import { evaluateConsideration } from '../game/circumstance';
 import { TreatmentScene } from '../scene/TreatmentScene';
 import { useRevealOnDone } from '../components/useRevealOnDone';
 import { useGame } from '../state/GameContext';
+import { interviewCtx } from '../game/circumstance';
 import type { Navigate } from './types';
 
 export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: string; navigate: Navigate }) {
@@ -23,11 +26,14 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const patient = record ? getPatient(record.patientId) : undefined;
   const analysis = state.analyses[appointmentId];
   const saved = state.treatments[appointmentId];
-  const visit = state.appointments.find((a) => a.id === appointmentId)?.visit ?? 'new';
+  const appt = state.appointments.find((a) => a.id === appointmentId);
+  const visit = appt?.visit ?? 'new';
+  const circ = appt?.circ;
 
   const [planId, setPlanId] = useState<string[]>([]);
   const [commId, setCommId] = useState<string[]>([]);
   const [adviceIds, setAdviceIds] = useState<string[]>([]);
+  const [considerId, setConsiderId] = useState<string[]>([]);
   const [playing, setPlaying] = useState(false);
   const resultRef = useRevealOnDone<HTMLDivElement>(!!saved);
   const goHome = () => navigate({ name: 'clinic' });
@@ -47,16 +53,18 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
   const order = (list: typeof t.plans, group: string) => stableShuffle(list, `${appointmentId}:${group}`);
 
   const shown = saved
-    ? { plan: [saved.planId], comm: [saved.communicationId], advice: saved.adviceIds }
-    : { plan: planId, comm: commId, advice: adviceIds };
+    ? { plan: [saved.planId], comm: [saved.communicationId], advice: saved.adviceIds, consider: saved.considerId ? [saved.considerId] : [] }
+    : { plan: planId, comm: commId, advice: adviceIds, consider: considerId };
   const input = { planId: planId[0] ?? '', communicationId: commId[0] ?? '', adviceIds };
-  const ready = canSubmitTreatment(patient, input);
+  // 受診を勧める方針のときは、配慮は選ばなくてよい
+  const needConsider = !!circ && !isReferralPlan(input.planId);
+  const ready = canSubmitTreatment(patient, input) && (!needConsider || considerId.length === 1);
   const result = saved
     ? evaluateTreatment(patient, rating, {
         planId: saved.planId,
         communicationId: saved.communicationId,
         adviceIds: saved.adviceIds,
-      }, parseCare(patient, appointmentId, saved.careIds ?? [], visit) ?? [])
+      }, parseCare(patient, appointmentId, saved.careIds ?? [], visit) ?? [], evaluateConsideration(circ, saved.considerId))
     : null;
 
   // 施術をする方針なら、施術中の場面を見せてから確定する。受診を勧める方針は施術をしないので、すぐ確定
@@ -66,7 +74,7 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
     else setPlaying(true);
   };
   const finishScene = (careIds: string[]) => {
-    dispatch({ type: 'completeTreatment', appointmentId, ...input, careIds });
+    dispatch({ type: 'completeTreatment', appointmentId, ...input, careIds, ...(needConsider ? { considerId: considerId[0] } : {}) });
     setPlaying(false);
   };
 
@@ -109,6 +117,22 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
               <OptionPicker name="advice" legend="伝える助言を選ぶ" options={order(t.advices, 'advice')} selected={shown.advice} max={t.maxAdvice} onChange={setAdviceIds} disabled={!!saved} />
             </section>
 
+            {circ && (
+              <section className="panel">
+                <h2 className="panel__title">ステップ4　今日の配慮</h2>
+                <p className="muted">同じ患者さんでも、その日の事情はちがいます。問診で「最近の生活」をたずねていれば、問診票の「今日の事情」が手がかりになります。</p>
+                <OptionPicker
+                  name="consider"
+                  legend="今日のこの方に合う進め方を選ぶ"
+                  options={CONSIDERATIONS.map((c) => ({ ...c, points: 0, feedback: '' }))}
+                  selected={shown.consider}
+                  max={1}
+                  onChange={setConsiderId}
+                  disabled={!!saved}
+                />
+              </section>
+            )}
+
             {result ? (
               <div ref={resultRef} className="result-anchor">
                 <TreatmentResultCard patient={patient} result={result} />
@@ -123,13 +147,13 @@ export function TreatmentScreen({ appointmentId, navigate }: { appointmentId: st
                   施術を行う
                 </button>
                 <p className="muted">
-                  {ready ? '確定すると、やり直しはできません。' : `方針・声かけを1つずつと、助言を1〜${t.maxAdvice}つ選んでください。`}
+                  {ready ? '確定すると、やり直しはできません。' : `方針・声かけ${circ ? '・配慮' : ''}を1つずつと、助言を1〜${t.maxAdvice}つ選んでください。`}
                 </p>
               </div>
             )}
           </div>
           <aside className="interview__side">
-            <InterviewChart entries={buildChart(patient, asked)} />
+            <InterviewChart entries={buildChart(patient, asked, interviewCtx(state, appointmentId))} />
           </aside>
         </div>
       </main>

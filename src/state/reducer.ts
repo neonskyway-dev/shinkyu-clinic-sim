@@ -3,48 +3,55 @@ import { getPatient } from '../data/patients';
 import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
 import { canEndDay, planNextDay } from '../game/day';
 import { GOAL_DAYS, canBuyUpgrade, extraRevenue, getUpgrade, satisfactionBonus, todaysLedger, type UpgradeId } from '../game/business';
-import { evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
+import { DELEGATE_PENALTY, delegatePolicy, evaluateCheckup, initialScore, trendFor, type PolicyId } from '../game/checkup';
+import { evaluateConsideration, interviewCtx, pickCircumstance } from '../game/circumstance';
+import { difficultyRule } from '../game/difficulty';
 import { settleTreatment } from '../game/economy';
 import { evaluateTreatment } from '../game/treatment';
 import { careModifier, isReferralPlan, parseCare } from '../game/care';
 import { canAsk, canCompleteInterview } from '../game/interview';
-import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, INITIAL_MONEY, REFERRAL_RESTART_SCORE, keepsComing } from '../game/rules';
-import { SAVE_VERSION, type GameState } from '../types/game';
+import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME, FEE_PER_PATIENT, FEE_RETURN, REFERRAL_RESTART_SCORE, keepsComing } from '../game/rules';
+import { SAVE_VERSION, type Difficulty, type GameState } from '../types/game';
 
 export type GameAction =
-  | { type: 'openClinic'; name: string }
+  | { type: 'openClinic'; name: string; difficulty?: Difficulty }
+  | { type: 'setDifficulty'; difficulty: Difficulty }
+  | { type: 'delegateCheckup'; appointmentId: string }
   | { type: 'startInterview'; appointmentId: string }
   | { type: 'askQuestion'; appointmentId: string; questionId: string }
   | { type: 'completeInterview'; appointmentId: string }
   | { type: 'completeAnalysis'; appointmentId: string; findingIds: string[]; hypothesisId: string }
-  | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[]; careIds?: string[] }
-  | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId; careIds?: string[] }
+  | { type: 'completeTreatment'; appointmentId: string; planId: string; communicationId: string; adviceIds: string[]; careIds?: string[]; considerId?: string }
+  | { type: 'completeCheckup'; appointmentId: string; policyId: PolicyId; careIds?: string[]; delegated?: boolean }
   | { type: 'buyUpgrade'; id: UpgradeId }
   | { type: 'endDay' }
   | { type: 'resetGame' };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
 
-export function createInitialState(): GameState {
+export function createInitialState(difficulty: Difficulty = 'normal', seed: number = 1): GameState {
+  const money = difficultyRule(difficulty).money;
   return {
     version: SAVE_VERSION,
     initialized: false,
     day: 1,
     clinic: {
       name: DEFAULT_CLINIC_NAME,
-      money: INITIAL_MONEY,
+      money,
       totalPatients: 0,
       rankLevel: 1,
       review: { average: 0, count: 0 },
       upgrades: [],
     },
-    appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const })),
+    appointments: INITIAL_APPOINTMENTS.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const, circ: pickCircumstance(seed, a.patientId, 1) })),
     interviews: {},
     analyses: {},
     treatments: {},
     progress: {},
     ledger: [],
     status: 'playing',
-    initialMoney: INITIAL_MONEY,
+    initialMoney: money,
+    seed,
+    settings: { difficulty },
   };
 }
 
@@ -60,9 +67,14 @@ export function withSchedule(state: GameState): GameState {
     ...state,
     appointments: [
       ...state.appointments,
-      ...added.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const })),
+      ...added.map((a) => ({ ...a, day: 1, visit: 'new' as const, status: 'waiting' as const, circ: pickCircumstance(state.seed, a.patientId, 1) })),
     ].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time)),
   };
+}
+
+/** 周回ごとに変わる乱数のたね */
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2_000_000_000) + 1;
 }
 
 export function normalizeClinicName(raw: string): string {
@@ -72,8 +84,14 @@ export function normalizeClinicName(raw: string): string {
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
-    case 'openClinic':
-      return { ...state, initialized: true, clinic: { ...state.clinic, name: normalizeClinicName(action.name) } };
+    case 'openClinic': {
+      // 開業前なら、選んだ難易度で最初からつくり直す（資金などが難易度で変わる）
+      const base = !state.initialized && action.difficulty && action.difficulty !== state.settings.difficulty ? createInitialState(action.difficulty, state.seed) : state;
+      return { ...base, initialized: true, clinic: { ...base.clinic, name: normalizeClinicName(action.name) } };
+    }
+
+    case 'setDifficulty':
+      return { ...state, settings: { ...state.settings, difficulty: action.difficulty } };
 
     case 'startInterview': {
       const appt = state.appointments.find((a) => a.id === action.appointmentId);
@@ -98,7 +116,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const record = state.interviews[action.appointmentId];
       const patient = record && getPatient(record.patientId);
       if (!record || !patient || record.completed) return state;
-      if (!canAsk(patient, record.askedQuestionIds, action.questionId)) return state;
+      if (!canAsk(patient, record.askedQuestionIds, action.questionId, interviewCtx(state, action.appointmentId))) return state;
       return {
         ...state,
         interviews: {
@@ -115,7 +133,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const record = state.interviews[action.appointmentId];
       const patient = record && getPatient(record.patientId);
       if (!record || !patient || record.completed) return state;
-      if (!canCompleteInterview(patient, record.askedQuestionIds)) return state;
+      if (!canCompleteInterview(patient, record.askedQuestionIds, interviewCtx(state, action.appointmentId))) return state;
       // Phase 1 では来院患者数のみ加算。料金・口コミは Phase 2（施術・経営）で扱う。
       return {
         ...state,
@@ -160,7 +178,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const visit = state.appointments.find((a) => a.id === action.appointmentId)?.visit ?? 'new';
       const care = careIds.length ? parseCare(patient, action.appointmentId, careIds, visit) : [];
       if (!care) return state;
-      const result = rating && evaluateTreatment(patient, rating, input, care);
+      // その日の事情への配慮（事情のある来院だけ。受診を勧めた日は施術をしないので、なし）
+      const apptNow = state.appointments.find((a) => a.id === action.appointmentId);
+      const considerId = apptNow?.circ && !isReferralPlan(action.planId) ? action.considerId ?? 'usual' : undefined;
+      const consider = evaluateConsideration(apptNow?.circ, considerId);
+      if (considerId && !consider) return state;
+      const result = rating && evaluateTreatment(patient, rating, input, care, consider);
       if (!result) return state;
       // 診療報酬・口コミ・施設ランクを反映する。再診は初診料がなく、来院患者数はここで数える
       const appt = state.appointments.find((a) => a.id === action.appointmentId);
@@ -196,6 +219,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             ...input,
             adviceIds: [...input.adviceIds],
             ...(careIds.length ? { careIds: [...careIds] } : {}),
+            ...(consider && considerId ? { considerId } : {}),
             satisfaction,
             revenue: settled.revenue,
             reviewStars: settled.reviewStars,
@@ -204,6 +228,22 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           },
         },
       };
+    }
+
+    case 'delegateCheckup': {
+      // 助手に再診をまかせる：助手が方針を選ぶ。悪くなっている患者は、助手には決められない
+      const appt = state.appointments.find((a) => a.id === action.appointmentId);
+      const patient = appt && getPatient(appt.patientId);
+      const prev = patient && state.progress[patient.id];
+      if (!appt || !patient || !prev || appt.visit !== 'return' || appt.status === 'treated' || appt.delegated === false) return state;
+      const trend = appt.trend ?? trendFor(patient, prev, appt.day);
+      const policyId = delegatePolicy(trend, appt.cause, difficultyRule(state.settings.difficulty).delegateSkill, `${state.seed}:${appt.id}`);
+      if (!policyId) {
+        // 「院長にお願いします」と戻される（もうまかせられない）
+        return { ...state, appointments: state.appointments.map((a) => (a.id === appt.id ? { ...a, delegated: false } : a)) };
+      }
+      const done = gameReducer(state, { type: 'completeCheckup', appointmentId: appt.id, policyId, delegated: true });
+      return done;
     }
 
     case 'completeCheckup': {
@@ -218,7 +258,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const care = careIds.length ? parseCare(patient, appt.id, careIds, 'return') : [];
       if (!care) return state;
       const before = { ...state.clinic, totalPatients: state.clinic.totalPatients + 1 };
-      const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic)));
+      const satisfaction = Math.max(0, Math.min(100, result.satisfaction + careModifier(care) + satisfactionBonus(state.clinic) - (action.delegated ? DELEGATE_PENALTY : 0)));
       const revenue = result.revenue > 0 ? result.revenue + extraRevenue(state.clinic) : 0;
       const settled = settleTreatment(before, satisfaction, revenue);
       // 通院を続ける方針でも、満足できなかった患者は通院をやめる
@@ -226,7 +266,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         clinic: settled.clinic,
-        appointments: state.appointments.map((a) => (a.id === appt.id ? { ...a, status: 'treated', trend } : a)),
+        appointments: state.appointments.map((a) => (a.id === appt.id ? { ...a, status: 'treated', trend, ...(action.delegated ? { delegated: true } : {}) } : a)),
         treatments: {
           ...state.treatments,
           [appt.id]: {
@@ -281,6 +321,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'resetGame':
-      return createInitialState();
+      return createInitialState(state.settings.difficulty, newSeed());
   }
 }

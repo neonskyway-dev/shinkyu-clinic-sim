@@ -7,6 +7,7 @@ import { FEE_PER_PATIENT, FEE_RETURN, dailyCapacity } from '../game/rules';
 const PATIENTS_COUNT = PATIENTS.length;
 import { createInitialState, gameReducer, withSchedule } from './reducer';
 import { parseSave } from './storage';
+import { bestConsideration } from '../game/circumstance';
 import { bestQuestionOrder, interviewBudget } from '../game/interview';
 import { bestPolicy, evaluateCheckup, trendFor, type PolicyId } from '../game/checkup';
 import { SAVE_VERSION, type Trend } from '../types/game';
@@ -174,6 +175,7 @@ function playToday(s0: ReturnType<typeof createInitialState>, mode: Mode) {
       planId: pick(p.treatment.plans)[0],
       communicationId: pick(p.treatment.communications)[0],
       adviceIds: pick(p.treatment.advices, mode === 'best' ? p.treatment.maxAdvice : 1),
+      ...(mode === 'best' && a.circ ? { considerId: bestConsideration(a.circ) } : {}),
     });
   }
   return s;
@@ -355,7 +357,7 @@ function treatBoth(good = true) {
     s = gameReducer(s, { type: 'completeInterview', appointmentId: id });
     s = gameReducer(s, { type: 'completeAnalysis', appointmentId: id, findingIds: x.f, hypothesisId: good ? x.h : id === 'd1-1' ? 'h_age' : 'h_injury' });
     s = gameReducer(s, good
-      ? { type: 'completeTreatment', appointmentId: id, planId: x.p, communicationId: x.c, adviceIds: x.a }
+      ? { type: 'completeTreatment', appointmentId: id, planId: x.p, communicationId: x.c, adviceIds: x.a, considerId: bestConsideration(s.appointments.find((a) => a.id === id)?.circ) }
       : { type: 'completeTreatment', appointmentId: id, planId: id === 'd1-1' ? 'p_strong' : 'p_strong', communicationId: 'c_jargon', adviceIds: id === 'd1-1' ? ['a_endure'] : ['a_endure'] });
   }
   return s;

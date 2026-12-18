@@ -14,6 +14,8 @@ os.makedirs(os.path.join(out, 'faces'), exist_ok=True)
 
 PANTS = ['#4a4f5c', '#5b5347', '#3f4a58', '#6a5a4a', '#4d5a50']
 specs = {'director': {'skin': '#f1d3bb', 'hair': '#2a211d', 'hairStyle': 'short', 'clothes': '#fbfbf8', 'pants': '#59667a', 'coat': True}}
+# 助手・スタッフ（見た目は src/data/staffLooks.json）
+specs.update(json.load(open(os.path.join(root, 'src/data/staffLooks.json'), encoding='utf-8')))
 i = 0
 for f in sorted(glob.glob(os.path.join(root, 'src/data/patients/*.ts'))):
     t = open(f, encoding='utf-8').read()

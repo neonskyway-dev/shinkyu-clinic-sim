@@ -4,6 +4,7 @@
  */
 import type { ClinicState, DailyLedger, GameState } from '../types/game';
 import { todaysAppointments } from './day';
+import { difficultyRule } from './difficulty';
 
 /** 何日目の終わりで、経営の成績が出るか */
 export const GOAL_DAYS = 30;
@@ -62,6 +63,11 @@ export function relapseDays(clinic: ClinicState): number {
   return hasUpgrade(clinic, 'web') ? 2 : 4;
 }
 
+/** 1日の固定費（難易度で変わる） */
+export function dailyRent(state: Pick<GameState, 'settings'>): number {
+  return Math.round((RENT_PER_DAY * difficultyRule(state.settings.difficulty).rentRate) / 100) * 100;
+}
+
 export interface Expenses {
   rent: number;
   supplies: number;
@@ -72,7 +78,7 @@ export interface Expenses {
 /** 今日の経費（1日の終わりに支払う）。 */
 export function todaysExpenses(state: GameState): Expenses {
   const seen = todaysAppointments(state).filter((a) => a.status === 'treated').length;
-  const rent = RENT_PER_DAY;
+  const rent = dailyRent(state);
   const supplies = SUPPLY_PER_PATIENT * seen;
   const wages = state.clinic.upgrades.reduce((sum, id) => sum + (getUpgrade(id)?.daily ?? 0), 0);
   return { rent, supplies, wages, total: rent + supplies + wages };
@@ -109,12 +115,13 @@ export function finalResult(state: GameState, initialMoney: number): FinalResult
     state.clinic.review.average * 6 +
     state.clinic.rankLevel * 5 +
     Math.min(15, state.clinic.totalPatients / 4);
-  const grade: Grade = score >= 80 ? 'S' : score >= 55 ? 'A' : score >= 40 ? 'B' : 'C';
+  const rated = score * difficultyRule(state.settings.difficulty).scoreRate;
+  const grade: Grade = rated >= 80 ? 'S' : rated >= 55 ? 'A' : rated >= 40 ? 'B' : 'C';
   const title = {
     S: '地域でいちばん信頼される鍼灸院',
     A: '患者に愛される人気の鍼灸院',
     B: '堅実に続く、まちの鍼灸院',
     C: 'まだまだこれからの鍼灸院',
   }[grade];
-  return { grade, title, score: Math.round(score), profit };
+  return { grade, title, score: Math.round(rated), profit };
 }

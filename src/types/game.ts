@@ -3,7 +3,10 @@
  * 保存形式を変えるときは SAVE_VERSION を上げ、src/state/storage.ts に移行処理を追加する。
  */
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
+
+/** easy＝やさしい / normal＝ふつう / hard＝本格 */
+export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export interface ClinicState {
   name: string;
@@ -52,6 +55,10 @@ export interface Appointment {
   cause?: 'load' | 'habit';
   /** 再診のみ：遠慮して、本当の経過を言わない日 */
   masked?: boolean;
+  /** 初診のみ：その日の事情（src/data/circumstances.ts の id）。問診でたずねると分かる */
+  circ?: string;
+  /** 再診を助手にまかせた */
+  delegated?: boolean;
 }
 
 export type Trend = 'better' | 'same' | 'worse';
@@ -88,6 +95,8 @@ export interface TreatmentRecord {
   planId: string;
   communicationId: string;
   adviceIds: string[];
+  /** その日の事情への配慮（src/data/circumstances.ts の CONSIDERATIONS の id） */
+  considerId?: string;
   /** 施術中の出来事への対応（「出来事id:選択肢id」。古い保存データにはない） */
   careIds?: string[];
   /** 施術の結果（確定時に記録。ルールを後から変えても過去の結果は変わらない） */
@@ -120,4 +129,7 @@ export interface GameState {
   status: GameStatus;
   /** 開業時の所持金（成績の計算に使う） */
   initialMoney: number;
+  /** この周回の乱数のたね（来院ごとの事情などを決める。周回ごとに変わる） */
+  seed: number;
+  settings: { difficulty: Difficulty };
 }

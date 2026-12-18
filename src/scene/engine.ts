@@ -20,7 +20,19 @@ export interface SceneAssets {
   meta: SpriteMeta;
 }
 
-export type Marker = 'talk' | 'checkup' | 'analyze' | 'treat' | null;
+export type Marker = 'talk' | 'checkup' | 'analyze' | 'treat' | 'ask' | null;
+
+/** 院内にいるスタッフ（助手など）。決まった場所に立っていて、話しかけられる。 */
+export interface SceneStaff {
+  id: string;
+  sprite: string;
+  name: string;
+  pos: Vec;
+  /** 話しかけるときに院長が立つ場所 */
+  talk: Vec;
+  /** 「相談」の吹き出しを出す */
+  marker?: boolean;
+}
 
 export interface ScenePatient {
   appointmentId: string;
@@ -83,12 +95,16 @@ export function propDepth(p: Prop): number {
 /** 画面を行き来しても位置が保たれるよう、セッション中の位置を覚えておく。 */
 const memory: { doctor: Vec | null; room: string; placed: Map<string, { spot: WaitSpot; sprite: string }>; left: Set<string> } = { doctor: null, room: '', placed: new Map(), left: new Set() };
 
-export const MARKER_TEXT: Record<Exclude<Marker, null>, string> = { talk: '話す', checkup: '再診', analyze: '分析', treat: '施術' };
+export const MARKER_TEXT: Record<Exclude<Marker, null>, string> = { talk: '話す', checkup: '再診', analyze: '分析', treat: '施術', ask: '相談' };
 
 export class SceneEngine {
   private doctor: Actor;
   private npcs = new Map<string, Actor & { patient: ScenePatient }>();
   private leavers: Leaver[] = [];
+  private staff: (Actor & { info: SceneStaff })[] = [];
+  /** スタッフのもとへ歩いている最中なら、その id */
+  private staffGoal: string | null = null;
+  onReachStaff: (staffId: string) => void = () => {};
   private time = 0;
   private fx: Fx[] = [];
   /** 患者のもとへ歩いている最中なら、その予約ID。着いたら onReach が呼ばれる。 */
@@ -172,6 +188,55 @@ export class SceneEngine {
     });
   }
 
+  /** 院内にいるスタッフを同期する。 */
+  setStaff(list: SceneStaff[]): void {
+    this.staff = list.map((info, i) => ({
+      id: `staff-${info.id}`,
+      sprite: info.sprite,
+      pos: { ...info.pos },
+      dir: 'down' as Dir,
+      path: [],
+      walkClock: 0,
+      marker: info.marker ? ('ask' as Marker) : null,
+      appear: 1,
+      phase: 2.3 + i,
+      puffTimer: 0,
+      info,
+    }));
+  }
+
+  /** 話しかけられる距離にいるスタッフ。 */
+  nearbyStaff(): SceneStaff | null {
+    for (const s of this.staff) {
+      if (Math.hypot(s.info.talk.x - this.doctor.pos.x, s.info.talk.y - this.doctor.pos.y) <= 0.9) return s.info;
+    }
+    return null;
+  }
+
+  walkToStaff(staffId: string): void {
+    const s = this.staff.find((x) => x.info.id === staffId);
+    if (!s) return;
+    if (this.nearbyStaff()?.id === staffId) {
+      this.onReachStaff(staffId);
+      return;
+    }
+    const obs = this.obstacles();
+    const target = nearestWalkable(s.info.talk, obs) ?? s.info.talk;
+    this.doctor.path = findPath(this.doctor.pos, target, obs);
+    this.goal = null;
+    this.staffGoal = staffId;
+  }
+
+  /** 画面（背景画像座標）の点にいるスタッフ。 */
+  staffAt(px: number, py: number): string | null {
+    const { frameW, frameH, footX, footY } = this.assets.meta;
+    for (const s of this.staff) {
+      const at = worldToScreen(s.pos.x, s.pos.y);
+      if (px >= at.x - footX + frameW * 0.18 && px <= at.x - footX + frameW * 0.82 && py >= at.y - footY + frameH * 0.1 && py <= at.y + 12) return s.info.id;
+    }
+    return null;
+  }
+
   private leave(id: string, sprite: string, from: Vec): void {
     if (memory.left.has(id)) return;
     memory.left.add(id);
@@ -204,12 +269,14 @@ export class SceneEngine {
     if (x || y) {
       this.doctor.path = [];
       this.goal = null;
+      this.staffGoal = null;
     }
   }
 
   /** 床をタップ／クリックしたとき。 */
   walkTo(world: Vec): void {
     this.goal = null;
+    this.staffGoal = null;
     const obs = this.obstacles();
     const target = nearestWalkable(world, obs);
     if (!target) return;
@@ -228,6 +295,7 @@ export class SceneEngine {
     const target = nearestWalkable({ x: npc.pos.x, y: npc.pos.y - 0.9 }, obs) ?? npc.pos;
     this.doctor.path = findPath(this.doctor.pos, target, obs);
     this.goal = appointmentId;
+    this.staffGoal = null;
   }
 
   distanceTo(appointmentId: string): number {
@@ -298,6 +366,12 @@ export class SceneEngine {
         const npc = this.npcs.get(id);
         if (npc) d.dir = dirOf(npc.pos.x - d.pos.x, npc.pos.y - d.pos.y, d.dir);
         this.onReach(id);
+      } else if (!d.path.length && this.staffGoal) {
+        const id = this.staffGoal;
+        this.staffGoal = null;
+        const st = this.staff.find((x) => x.info.id === id);
+        if (st) d.dir = dirOf(st.pos.x - d.pos.x, st.pos.y - d.pos.y, d.dir);
+        this.onReachStaff(id);
       }
     }
     d.walkClock = moving ? d.walkClock + dt : 0;
@@ -438,7 +512,7 @@ export class SceneEngine {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.assets.background, 0, 0, VIEW.imgW, VIEW.imgH);
     // 人と家具を、奥にあるものから順に描く（奥にいる人は、手前の家具に隠れる）
-    const actors: Actor[] = [this.doctor, ...this.npcs.values(), ...this.leavers];
+    const actors: Actor[] = [this.doctor, ...this.npcs.values(), ...this.leavers, ...this.staff];
     const items: { key: number; actor?: Actor; prop?: Prop }[] = [
       ...actors.map((a) => ({ key: a.sit ? a.pos.y - 0.32 : a.pos.y, actor: a })),
       ...PROPS.map((p) => ({ key: propDepth(p), prop: p })),
@@ -590,7 +664,7 @@ export class SceneEngine {
     const w = ctx.measureText(text).width + 22;
     const x = s.x - w / 2;
     const y = s.y - 30 + bounce;
-    ctx.fillStyle = a.marker === 'talk' ? '#fffaf0' : '#e8f3e6';
+    ctx.fillStyle = a.marker === 'talk' ? '#fffaf0' : a.marker === 'ask' ? '#fdf0c8' : '#e8f3e6';
     ctx.strokeStyle = '#8c6a43';
     ctx.lineWidth = 2;
     ctx.beginPath();

@@ -1,5 +1,7 @@
 import type { ChartEntries } from '../game/interview';
 import { CHART_FIELD_LABELS } from '../types/patient';
+import { getTerm } from '../data/glossary';
+import { Term } from './Term';
 
 interface Props {
   entries: ChartEntries;
@@ -16,7 +18,7 @@ export function InterviewChart({ entries, highlightIds, title = '問診票' }: P
       <dl className="chart__list">
         {entries.map(({ field, facts }) => (
           <div key={field} className={`chart__row${facts.length ? '' : ' chart__row--empty'}`}>
-            <dt>{CHART_FIELD_LABELS[field]}</dt>
+            <dt>{getTerm(field) ? <Term id={field}>{CHART_FIELD_LABELS[field]}</Term> : CHART_FIELD_LABELS[field]}</dt>
             <dd>
               {facts.length === 0 ? (
                 <span className="chart__blank">未聴取</span>

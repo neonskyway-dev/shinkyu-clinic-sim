@@ -35,7 +35,7 @@ export interface Layout {
   pxPerUnit: number;
   props: Prop[];
   windows: { x: number; w: number }[];
-  spots: { door: Vec; doctorStart: Vec; waiting: WaitSpot[]; counter: Vec };
+  spots: { door: Vec; doctorStart: Vec; waiting: WaitSpot[]; counter: Vec; /** 助手の立ち位置と、話しかける場所 */ assistant?: Vec & { talk: Vec } };
 }
 
 export interface RoomView {

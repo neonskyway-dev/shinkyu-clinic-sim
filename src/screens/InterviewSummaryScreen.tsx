@@ -5,6 +5,7 @@ import { moodOf } from '../scene/expression';
 import { getPatient } from '../data/patients';
 import { buildChart, getProgress } from '../game/interview';
 import { useGame } from '../state/GameContext';
+import { interviewCtx } from '../game/circumstance';
 import type { Navigate } from './types';
 
 export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmentId: string; navigate: Navigate }) {
@@ -44,7 +45,7 @@ export function InterviewSummaryScreen({ appointmentId, navigate }: { appointmen
           </p>
         </section>
 
-        <InterviewChart entries={buildChart(patient, record.askedQuestionIds)} />
+        <InterviewChart entries={buildChart(patient, record.askedQuestionIds, interviewCtx(state, appointmentId))} />
 
         <section className="panel summary__next">
           <h2 className="panel__title">次の工程</h2>

@@ -38,7 +38,10 @@ function isGameState(value: unknown): value is GameState {
     Array.isArray(v.ledger) &&
     Array.isArray(v.clinic.upgrades) &&
     typeof v.status === 'string' &&
-    typeof v.initialMoney === 'number'
+    typeof v.initialMoney === 'number' &&
+    typeof v.seed === 'number' &&
+    !!v.settings &&
+    typeof v.settings.difficulty === 'string'
   );
 }
 
@@ -106,12 +109,17 @@ export function parseSave(raw: string | null): GameState | null {
       // v6→v7：経費・設備投資・30日の目標。これまでの所持金はそのまま、開業時の所持金は旧ルールの額
       data = {
         ...old,
-        version: SAVE_VERSION,
+        version: 7,
         clinic: { ...old.clinic, upgrades: [] },
         ledger: [],
         status: 'playing',
         initialMoney: 500_000,
       };
+    }
+    if (data && typeof data === 'object' && versionOf(data) === 7) {
+      // v7→v8：難易度（これまでのデータは「ふつう」）と、周回ごとの乱数のたね
+      const old = data as GameState;
+      data = { ...old, version: SAVE_VERSION, seed: 1 + old.day * 7919 + old.clinic.name.length * 104729, settings: { difficulty: 'normal' } };
     }
     return isGameState(data) ? data : null;
   } catch {

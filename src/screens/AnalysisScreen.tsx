@@ -9,6 +9,8 @@ import { canSubmitAnalysis, evaluateAnalysis } from '../game/analysis';
 import { buildChart } from '../game/interview';
 import { stableShuffle } from '../game/shuffle';
 import { useGame } from '../state/GameContext';
+import { WithTerms } from '../components/Term';
+import { interviewCtx } from '../game/circumstance';
 import { useRevealOnDone } from '../components/useRevealOnDone';
 import type { Navigate } from './types';
 
@@ -23,7 +25,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
   const resultRef = useRevealOnDone<HTMLDivElement>(!!saved);
 
   const asked = record?.askedQuestionIds ?? [];
-  const chart = useMemo(() => (patient ? buildChart(patient, asked) : []), [patient, asked]);
+  const chart = useMemo(() => (patient ? buildChart(patient, asked, interviewCtx(state, appointmentId)) : []), [patient, asked]);
   const goHome = () => navigate({ name: 'clinic' });
 
   if (!record || !patient || !record.completed) {
@@ -64,7 +66,7 @@ export function AnalysisScreen({ appointmentId, navigate }: { appointmentId: str
           <p className="home__eyebrow">症例の分析</p>
           <h1 className="interview__title">{patient.name} 様</h1>
           <p className="muted">
-            問診票の中から重要な所見を最大 {max} つ選び、見立てを整理します。内容はゲーム用の架空のもので、実際の診断ではありません。
+            <WithTerms text={`問診票の中から重要な所見を最大 ${max} つ選び、見立てを整理します。`} />内容はゲーム用の架空のもので、実際の診断ではありません。
           </p>
         </div>
 

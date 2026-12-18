@@ -10,6 +10,20 @@ import {
   type Patient,
   type Utterance,
 } from '../types/patient';
+import type { Difficulty } from '../types/game';
+import { CIRC_QUESTION_ID, CIRC_QUESTION_PROMPT } from '../data/circumstances';
+import { difficultyRule } from './difficulty';
+
+/**
+ * その問診の条件：難易度と、その日の事情（あれば、全員共通の質問が1つ増える）。
+ * 省略したときは「ふつう・事情なし」。
+ */
+export interface InterviewCtx {
+  difficulty?: Difficulty;
+  circ?: { id: string; chart: string; answer: Utterance[] };
+}
+
+export const CIRC_FACT_ID = '__circ';
 
 export function getRevealedFactIds(patient: Patient, askedQuestionIds: readonly string[]): Set<string> {
   const ids = new Set(patient.initialFacts);
@@ -36,18 +50,28 @@ export function getAvailableQuestions(
 export const INTERVIEW_SLACK = 2;
 
 const budgetCache = new WeakMap<Patient, number>();
+const minCache = new WeakMap<Patient, number>();
 
 /**
  * 聞ける質問の数（問診の時間）。全部は聞けないので、何を聞くかを選ぶ必要がある。
  * 必要な情報（requiredFacts）と分析の決め手（analysis.keyFindings）をすべて知るための
  * 最短の質問数 ＋ INTERVIEW_SLACK。患者データの interviewBudget があればそちらを使う。
  */
-export function interviewBudget(patient: Patient): number {
+export function interviewBudget(patient: Patient, ctx: InterviewCtx = {}): number {
+  const base = baseBudget(patient);
+  const min = minCache.get(patient) ?? base;
+  // 難易度で増減する（最短の質問数は下回らない）。その日の事情をたずねる分は、1問多く聞ける
+  const adjusted = Math.max(Math.min(min, patient.questions.length), Math.min(patient.questions.length, base + difficultyRule(ctx.difficulty).interviewDelta));
+  return adjusted + (ctx.circ ? 1 : 0);
+}
+
+function baseBudget(patient: Patient): number {
   const cached = budgetCache.get(patient);
   if (cached !== undefined) return cached;
   const need = new Set([...patient.requiredFacts, ...(patient.analysis?.keyFindings ?? [])]);
   const min = minimalQuestions(patient, need);
   const budget = patient.interviewBudget ?? Math.min(patient.questions.length, min + INTERVIEW_SLACK);
+  minCache.set(patient, min);
   budgetCache.set(patient, budget);
   return budget;
 }
@@ -96,15 +120,19 @@ export function bestQuestionOrder(patient: Patient): string[] {
   return shortestQuestionOrder(patient, new Set([...patient.requiredFacts, ...(patient.analysis?.keyFindings ?? [])]));
 }
 
-export function questionsLeft(patient: Patient, askedQuestionIds: readonly string[]): number {
-  return Math.max(0, interviewBudget(patient) - askedQuestionIds.length);
+export function questionsLeft(patient: Patient, askedQuestionIds: readonly string[], ctx: InterviewCtx = {}): number {
+  return Math.max(0, interviewBudget(patient, ctx) - askedQuestionIds.length);
 }
 
-export function canAsk(patient: Patient, askedQuestionIds: readonly string[], questionId: string): boolean {
-  return (
-    questionsLeft(patient, askedQuestionIds) > 0 &&
-    getAvailableQuestions(patient, askedQuestionIds).some((q) => q.id === questionId)
-  );
+/** その日の事情をたずねる質問が、まだ聞けるか。 */
+export function canAskCircumstance(askedQuestionIds: readonly string[], ctx: InterviewCtx = {}): boolean {
+  return !!ctx.circ && !askedQuestionIds.includes(CIRC_QUESTION_ID);
+}
+
+export function canAsk(patient: Patient, askedQuestionIds: readonly string[], questionId: string, ctx: InterviewCtx = {}): boolean {
+  if (questionsLeft(patient, askedQuestionIds, ctx) <= 0) return false;
+  if (questionId === CIRC_QUESTION_ID) return canAskCircumstance(askedQuestionIds, ctx);
+  return getAvailableQuestions(patient, askedQuestionIds).some((q) => q.id === questionId);
 }
 
 /** 必要な情報がそろったか。 */
@@ -114,11 +142,11 @@ export function hasRequiredFacts(patient: Patient, askedQuestionIds: readonly st
 }
 
 /** 問診を終えられるか：必要な情報がそろった、または聞ける質問が尽きた。 */
-export function canCompleteInterview(patient: Patient, askedQuestionIds: readonly string[]): boolean {
+export function canCompleteInterview(patient: Patient, askedQuestionIds: readonly string[], ctx: InterviewCtx = {}): boolean {
   return (
     hasRequiredFacts(patient, askedQuestionIds) ||
-    questionsLeft(patient, askedQuestionIds) === 0 ||
-    getAvailableQuestions(patient, askedQuestionIds).length === 0
+    questionsLeft(patient, askedQuestionIds, ctx) === 0 ||
+    (getAvailableQuestions(patient, askedQuestionIds).length === 0 && !canAskCircumstance(askedQuestionIds, ctx))
   );
 }
 
@@ -140,12 +168,19 @@ export function getProgress(patient: Patient, askedQuestionIds: readonly string[
 export type ChartEntries = { field: ChartField; facts: InterviewFact[] }[];
 
 /** 問診票：欄ごとに判明した情報をまとめる（未判明の欄も空で含める）。 */
-export function buildChart(patient: Patient, askedQuestionIds: readonly string[]): ChartEntries {
+export function buildChart(patient: Patient, askedQuestionIds: readonly string[], ctx: InterviewCtx = {}): ChartEntries {
   const revealed = getRevealedFactIds(patient, askedQuestionIds);
+  const circ = circFact(askedQuestionIds, ctx);
   return CHART_FIELDS.map((field) => ({
     field,
-    facts: patient.facts.filter((f) => f.field === field && revealed.has(f.id)),
+    facts: [...patient.facts.filter((f) => f.field === field && revealed.has(f.id)), ...(circ && circ.field === field ? [circ] : [])],
   }));
+}
+
+/** その日の事情をたずねていれば、問診票に書かれる一文。 */
+export function circFact(askedQuestionIds: readonly string[], ctx: InterviewCtx = {}): InterviewFact | null {
+  if (!ctx.circ || !askedQuestionIds.includes(CIRC_QUESTION_ID)) return null;
+  return { id: CIRC_FACT_ID, field: 'lifestyle', text: `今日の事情：${ctx.circ.chart}` };
 }
 
 export type TranscriptEntry =
@@ -153,12 +188,17 @@ export type TranscriptEntry =
   | { kind: 'patient'; key: string; lines: Utterance[]; newFacts: InterviewFact[] };
 
 /** 会話ログを質問履歴から復元する（保存データには文章を持たない）。 */
-export function buildTranscript(patient: Patient, askedQuestionIds: readonly string[]): TranscriptEntry[] {
+export function buildTranscript(patient: Patient, askedQuestionIds: readonly string[], ctx: InterviewCtx = {}): TranscriptEntry[] {
   const entries: TranscriptEntry[] = [
     { kind: 'patient', key: 'greeting', lines: patient.greeting, newFacts: [] },
   ];
   const seen = new Set(patient.initialFacts);
   for (const qid of askedQuestionIds) {
+    if (qid === CIRC_QUESTION_ID && ctx.circ) {
+      entries.push({ kind: 'doctor', key: `${qid}-q`, text: CIRC_QUESTION_PROMPT });
+      entries.push({ kind: 'patient', key: `${qid}-a`, lines: ctx.circ.answer, newFacts: [circFact(askedQuestionIds, ctx)!] });
+      continue;
+    }
     const q = patient.questions.find((x) => x.id === qid);
     if (!q) continue;
     const newFacts = patient.facts.filter((f) => q.reveals.includes(f.id) && !seen.has(f.id));

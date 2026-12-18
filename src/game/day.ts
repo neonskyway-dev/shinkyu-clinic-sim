@@ -10,6 +10,8 @@
 import { PATIENTS } from '../data/patients';
 import type { Appointment, GameState } from '../types/game';
 import { checkupHidden, trendFor } from './checkup';
+import { pickCircumstance } from './circumstance';
+import { difficultyRule } from './difficulty';
 import { relapseDays } from './business';
 import { REFERRAL_RETURN_DAYS, SLOT_TIMES, dailyCapacity, newcomerLimit } from './rules';
 
@@ -49,7 +51,7 @@ export function planNextDay(state: GameState): DayPlan {
 
   const appointments: Appointment[] = [];
   newcomers.forEach((p, i) => {
-    appointments.push({ id: `d${day}-${i + 1}`, patientId: p.id, day, time: SLOT_TIMES[i], status: 'waiting', visit: 'new' });
+    appointments.push({ id: `d${day}-${i + 1}`, patientId: p.id, day, time: SLOT_TIMES[i], status: 'waiting', visit: 'new', circ: pickCircumstance(state.seed, p.id, day) });
   });
   back.forEach((p, j) => {
     const i = newcomers.length + j;
@@ -68,7 +70,7 @@ export function planNextDay(state: GameState): DayPlan {
       visit: 'return',
       trend,
       // 「変わらない」の理由と、本音を隠すかどうかも、この時点で決まる
-      ...checkupHidden(p, trend, day),
+      ...checkupHidden(p, trend, day, difficultyRule(state.settings.difficulty).maskRate),
     });
   });
   return { appointments };

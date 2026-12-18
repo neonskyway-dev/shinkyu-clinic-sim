@@ -55,7 +55,7 @@ export function currentHint(state: GameState, seen: ReadonlySet<HintId>): Hint |
     return pick({ id: 'dayEnd', short: '全員終わったら「本日の診療を終える」で決算。', text: '全員の診療が終わったら「本日の診療を終える」で決算。毎日、家賃・光熱費がかかります。あまり満足できなかった患者さんは通院をやめてしまい、口コミが悪いと新しい患者さんも来にくくなります。' });
   }
   if (state.ledger.length >= 1 && state.clinic.upgrades.length === 0 && state.clinic.money >= 60_000) {
-    return pick({ id: 'invest', short: '「予約・経営を見る」から設備投資ができます。', text: '「予約・経営を見る」から設備投資ができます。売上や満足度が上がる設備もあります。30日後の成績を目指そう。' });
+    return pick({ id: 'invest', short: '「帳簿」の「設備」から設備投資ができます。', text: '「帳簿」の「設備」から設備投資ができます。売上や満足度が上がる設備もあります。30日後の成績を目指そう。' });
   }
   return null;
 }

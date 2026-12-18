@@ -12,14 +12,16 @@ import { formatMoney } from '../game/format';
 import { getNextRank, getRank } from '../game/rules';
 import { useGame } from '../state/GameContext';
 import { sfx } from '../audio/sfx';
+import { GuidePanel } from './GuidePanel';
 
-export type LedgerTab = 'today' | 'manage' | 'shop' | 'reviews' | 'system';
+export type LedgerTab = 'today' | 'manage' | 'shop' | 'reviews' | 'guide' | 'system';
 
 const TABS: { id: LedgerTab; label: string }[] = [
   { id: 'today', label: '予約' },
   { id: 'manage', label: '経営' },
   { id: 'shop', label: '設備' },
   { id: 'reviews', label: '口コミ' },
+  { id: 'guide', label: '手引き' },
   { id: 'system', label: 'その他' },
 ];
 
@@ -110,6 +112,7 @@ export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => v
           )}
           {tab === 'shop' && <UpgradeShop />}
           {tab === 'reviews' && <ReviewsPanel appointments={state.appointments} treatments={state.treatments} />}
+          {tab === 'guide' && <GuidePanel />}
           {tab === 'system' && (
             <div className="book__system">
               <Disclaimer />

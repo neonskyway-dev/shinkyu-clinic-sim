@@ -2,14 +2,17 @@ import { useState, type FormEvent } from 'react';
 import { Disclaimer } from '../components/Disclaimer';
 import { CLINIC_NAME_MAX_LENGTH, DEFAULT_CLINIC_NAME } from '../game/rules';
 import { useGame } from '../state/GameContext';
+import { DIFFICULTIES, DIFFICULTY_ORDER } from '../game/difficulty';
+import type { Difficulty } from '../types/game';
 
 export function SetupScreen() {
   const { dispatch } = useGame();
   const [name, setName] = useState('');
+  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    dispatch({ type: 'openClinic', name });
+    dispatch({ type: 'openClinic', name, difficulty });
   };
 
   return (
@@ -40,6 +43,16 @@ export function SetupScreen() {
           <p className="setup__hint">
             {CLINIC_NAME_MAX_LENGTH}文字まで。空欄の場合は「{DEFAULT_CLINIC_NAME}」になります。
           </p>
+          <span className="setup__label" id="difficulty-label">難易度</span>
+          <div className="difficulty" role="radiogroup" aria-labelledby="difficulty-label">
+            {DIFFICULTY_ORDER.map((id) => (
+              <button key={id} type="button" role="radio" aria-checked={difficulty === id} className={`difficulty__item${difficulty === id ? ' is-selected' : ''}`} onClick={() => setDifficulty(id)}>
+                <b>{DIFFICULTIES[id].label}</b>
+                <span>{DIFFICULTIES[id].description}</span>
+              </button>
+            ))}
+          </div>
+          <p className="setup__hint">あとから帳簿の「手引き」で変えられます。</p>
           <button type="submit" className="btn btn--primary btn--block">開業する</button>
         </form>
       </div>

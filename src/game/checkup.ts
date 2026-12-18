@@ -12,6 +12,7 @@
  *   悪くなった       → 施術を見合わせ、医療機関の受診を勧める
  * ※ ゲーム用の単純化であり、実際の判断基準ではない。
  */
+import { chance } from './difficulty';
 import type { PatientProgress, Trend } from '../types/game';
 import type { Patient, Utterance } from '../types/patient';
 import { FEE_RETURN } from './rules';
@@ -170,18 +171,11 @@ export function canMask(patient: Patient): boolean {
   return !!patient.checkupLines?.masked?.length;
 }
 
-/** 0〜1 の、決まった値（同じ入力なら同じ） */
-function chance(key: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-  return (h >>> 0) / 4294967296;
-}
-
 /** 再診の予約を作るときに、「変わらない」の理由と、本音を隠すかを決める。 */
-export function checkupHidden(patient: Patient, trend: Trend, day: number): { cause?: Cause; masked?: boolean } {
+export function checkupHidden(patient: Patient, trend: Trend, day: number, maskRate = 0.5): { cause?: Cause; masked?: boolean } {
   const out: { cause?: Cause; masked?: boolean } = {};
   if (trend === 'same') out.cause = chance(`${patient.id}:${day}:cause`) < 0.5 ? 'load' : 'habit';
-  if (trend !== 'better' && canMask(patient) && chance(`${patient.id}:${day}:mask`) < 0.5) out.masked = true;
+  if (trend !== 'better' && canMask(patient) && chance(`${patient.id}:${day}:mask`) < maskRate) out.masked = true;
   return out;
 }
 
@@ -194,6 +188,18 @@ export const CHECK_QUESTIONS: readonly { id: CheckQuestionId; text: string; shor
   { id: 'life', text: 'お仕事や生活のほうで、負担が増えていませんか？', short: '仕事や生活の負担は？' },
 ];
 export const CHECK_BUDGET = 2;
+
+/** 助手に再診をまかせたときの満足度の差（院長が自分で診るより少し低い） */
+export const DELEGATE_PENALTY = 6;
+
+/**
+ * 助手に再診をまかせたときの方針。たいていは合った方針を選ぶが、ときどき「いつもどおり」にしてしまう。
+ * 悪くなっている患者は、助手には決められない（null＝院長が診る）。
+ */
+export function delegatePolicy(trend: Trend, cause: Cause | undefined, skill: number, key: string): PolicyId | null {
+  if (trend === 'worse') return null;
+  return chance(`${key}:delegate`) < skill ? bestPolicy(trend, cause) : 'continue';
+}
 
 const GENERIC_ANSWERS = {
   kept: [{ text: 'はい、言われたとおりに続けています。' }],

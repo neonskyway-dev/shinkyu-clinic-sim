@@ -2254,3 +2254,60 @@ body {
 .setup .disclaimer { color: #f6ead4; text-shadow: 0 1px 2px rgba(30, 18, 8, 0.8); }
 .input { border: 2px solid #e2cfae; border-radius: 12px; background: #fffdf7; font-weight: 700; }
 .input:focus { border-color: var(--wood); outline: none; box-shadow: 0 0 0 3px rgba(227, 169, 74, 0.35); }
+
+/* ---------- 段階1：用語の「？」・難易度・手引き・助手 ---------- */
+.term { position: relative; display: inline-block; }
+.term__word {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: help;
+  border-bottom: 2px dotted var(--gold, #c9a24a);
+}
+.term__q {
+  display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; margin-left: 2px;
+  font-size: 0.68em; font-weight: 800; color: #fff; background: var(--gold, #c9a24a); border-radius: 50%; vertical-align: 0.15em;
+}
+.term__pop {
+  position: absolute; z-index: 60; left: 0; top: calc(100% + 6px); width: min(280px, 76vw);
+  padding: 10px 12px; font-size: 0.85rem; font-weight: 500; line-height: 1.6; text-align: left; color: var(--ink, #4a3a2a);
+  background: #fffdf6; border: 2px solid var(--frame, #7a5a3c); border-radius: 10px; box-shadow: 0 6px 16px rgba(60, 40, 20, 0.28);
+  white-space: normal;
+}
+.term__pop b { display: block; margin-bottom: 2px; color: var(--frame, #7a5a3c); }
+
+.difficulty { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.difficulty__item {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  background: #fffdf6; border: 2px solid #d9c6a5; border-radius: 12px; box-shadow: 0 3px 0 #d9c6a5; transition: transform 0.08s, box-shadow 0.08s;
+}
+.difficulty__item b { font-weight: 800; }
+.difficulty__item span { font-size: 0.76rem; line-height: 1.5; color: var(--muted); }
+.difficulty__item.is-selected { border-color: var(--frame, #7a5a3c); background: #fdf0c8; box-shadow: 0 3px 0 var(--frame, #7a5a3c); }
+.difficulty__item:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9c6a5; }
+@media (max-width: 560px) { .difficulty { grid-template-columns: 1fr; } .difficulty__item { flex-direction: row; align-items: baseline; gap: 10px; } .difficulty__item b { flex: 0 0 4.5em; } }
+
+.guidebook { display: grid; gap: 14px; }
+.guidebook__steps { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.guidebook__steps li { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; font-size: 0.9rem; line-height: 1.6; }
+.guidebook__steps b { color: var(--frame, #7a5a3c); }
+.glossary__group { margin: 10px 0 4px; font-size: 0.85rem; color: var(--frame, #7a5a3c); }
+.glossary dl { margin: 0; }
+.glossary__row { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #dccbad; font-size: 0.88rem; line-height: 1.6; }
+.glossary__row dt { font-weight: 800; }
+.glossary__row dt small { display: block; font-weight: 500; color: var(--muted); font-size: 0.72rem; }
+.glossary__row dd { margin: 0; }
+@media (max-width: 560px) { .glossary__row { grid-template-columns: 1fr; gap: 0; } .guidebook__steps li { grid-template-columns: 1fr; gap: 0; } }
+
+/* 院内の操作ボタンを横に並べる（話しかける／助手にまかせる） */
+.scene__actions {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5;
+  display: flex; gap: 10px; align-items: flex-end; justify-content: center; max-width: 96%;
+}
+.scene__actions .scene__action { position: static; transform: none; left: auto; bottom: auto; }
+.scene__actions .scene__action:active { transform: translateY(2px); }
+.scene__action--sub { background: #eef4ea; font-size: 0.88rem; }
+@media (max-width: 560px) { .scene__actions { flex-direction: column-reverse; align-items: center; gap: 6px; bottom: 10px; } }
+@media (max-height: 460px) { .scene__actions { bottom: 8px; } }
+/* 帳簿のタブ：数が増えても、横にスクロールして全部選べる */
+.book__tabs { overflow-x: auto; scrollbar-width: none; }
+.book__tabs::-webkit-scrollbar { display: none; }
+.book__tab { flex: 0 0 auto; }
+@media (max-width: 560px) { .book__tab { padding-left: 10px; padding-right: 10px; font-size: 0.86rem; } }

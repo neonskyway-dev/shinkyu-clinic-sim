@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CommandWindow, Pips } from './CommandWindow';
 import { getPatient } from '../data/patients';
-import { buildTranscript, canCompleteInterview, getAvailableQuestions, hasRequiredFacts, interviewBudget, questionsLeft } from '../game/interview';
+import { buildTranscript, canAskCircumstance, canCompleteInterview, getAvailableQuestions, hasRequiredFacts, interviewBudget, questionsLeft } from '../game/interview';
+import { interviewCtx } from '../game/circumstance';
+import { CIRC_QUESTION_ID, CIRC_QUESTION_PROMPT } from '../data/circumstances';
 import { CutIn } from '../components/anim';
 import { Face } from './Face';
 import { sfx } from '../audio/sfx';
@@ -32,10 +34,11 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
   const record = state.interviews[appointmentId];
   const patient = record ? getPatient(record.patientId) : undefined;
   const asked = useMemo(() => record?.askedQuestionIds ?? [], [record]);
+  const ctx = interviewCtx(state, appointmentId);
 
   const [queue, setQueue] = useState<Line[]>(() => {
     if (!patient) return [];
-    const t = buildTranscript(patient, asked);
+    const t = buildTranscript(patient, asked, ctx);
     const last = [...t].reverse().find((e) => e.kind === 'patient');
     const lines = last && last.kind === 'patient' ? last.lines : patient.greeting;
     return lines.map((l) => ({ kind: 'patient' as const, text: l.text, manner: l.manner }));
@@ -94,15 +97,16 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
 
   if (!patient || !record) return null;
 
-  const left = questionsLeft(patient, asked);
+  const left = questionsLeft(patient, asked, ctx);
   const available = left > 0 ? getAvailableQuestions(patient, asked) : [];
-  const canFinish = canCompleteInterview(patient, asked);
+  const canFinish = canCompleteInterview(patient, asked, ctx);
+  const circOpen = left > 0 && canAskCircumstance(asked, ctx);
   const enough = hasRequiredFacts(patient, asked);
 
   const ask = (questionId: string) => {
-    const q = patient.questions.find((x) => x.id === questionId);
+    const q = questionId === CIRC_QUESTION_ID && ctx.circ ? { prompt: CIRC_QUESTION_PROMPT, answer: ctx.circ.answer } : patient.questions.find((x) => x.id === questionId);
     if (!q) return;
-    const t = buildTranscript(patient, [...asked, questionId]);
+    const t = buildTranscript(patient, [...asked, questionId], ctx);
     const last = t[t.length - 1];
     const newFacts = last.kind === 'patient' ? last.newFacts : [];
     const lines: Line[] = [
@@ -125,7 +129,7 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
 
   const speaker = line?.kind === 'doctor' ? 'doctor' : 'patient';
   const speakerName = line?.kind === 'doctor' ? '院長' : line?.kind === 'note' ? '' : patient.name;
-  const budget = interviewBudget(patient);
+  const budget = interviewBudget(patient, ctx);
 
   return (
     <div className={`dlg${menu ? ' dlg--menu' : ''}`} role="dialog" aria-label={`${patient.name}様との問診`}>
@@ -160,8 +164,11 @@ export function SceneDialogue({ appointmentId, navigate, onClose }: Props) {
                 </>
               ),
               scroll: true,
-              items: available.length
-                ? available.map((q) => ({ id: q.id, label: q.prompt, onSelect: () => ask(q.id) }))
+              items: available.length || circOpen
+                ? [
+                    ...available.map((q) => ({ id: q.id, label: q.prompt, onSelect: () => ask(q.id) })),
+                    ...(circOpen ? [{ id: CIRC_QUESTION_ID, label: CIRC_QUESTION_PROMPT, onSelect: () => ask(CIRC_QUESTION_ID) }] : []),
+                  ]
                 : [{ id: 'none', label: left > 0 ? '聞けることは、すべて聞きました' : 'これ以上は聞けません', onSelect: () => {}, done: true }],
             },
             {
