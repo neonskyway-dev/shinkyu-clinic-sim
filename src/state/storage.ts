@@ -10,6 +10,30 @@ import { fillExtras } from './defaults';
 import { SAVE_VERSION, type ClinicState, type GameState, type TreatmentRecord } from '../types/game';
 
 export const STORAGE_KEY = 'shinkyu-sim:save';
+/** このブラウザに最後に保存した時刻（クラウドの記録と、どちらが新しいかを比べるのに使う） */
+export const SAVED_AT_KEY = 'shinkyu-sim:savedAt';
+
+let lastLocalSavedAt = 0;
+
+/** このブラウザの記録の保存時刻（ミリ秒）。ないときは 0。 */
+export function localSavedAt(): number {
+  if (lastLocalSavedAt) return lastLocalSavedAt;
+  try {
+    return Number(window.localStorage.getItem(SAVED_AT_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 保存時刻を書きとめる（クラウドから読み込んだ直後などに使う） */
+export function markLocalSavedAt(at: number): void {
+  lastLocalSavedAt = at;
+  try {
+    window.localStorage.setItem(SAVED_AT_KEY, String(at));
+  } catch {
+    /* noop */
+  }
+}
 
 export interface SaveStorage {
   load(): GameState | null;
@@ -173,6 +197,7 @@ export const localSaveStorage: SaveStorage = {
   save(state) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      markLocalSavedAt(Date.now());
     } catch {
       // プライベートブラウズ等で保存できない場合はプレイのみ継続する
     }
@@ -180,6 +205,8 @@ export const localSaveStorage: SaveStorage = {
   clear() {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(SAVED_AT_KEY);
+      lastLocalSavedAt = 0;
     } catch {
       /* noop */
     }

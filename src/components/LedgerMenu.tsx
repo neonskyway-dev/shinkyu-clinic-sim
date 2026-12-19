@@ -19,6 +19,8 @@ import { ClinicPanel } from './ClinicPanel';
 import { KpiPanel } from './KpiPanel';
 import { MemoPanel } from './MemoPanel';
 import { PolicyPanel } from './PolicyPanel';
+import { CloudPanel } from './CloudPanel';
+import { useCloud } from '../state/CloudContext';
 
 export type LedgerTab = 'today' | 'manage' | 'policy' | 'shop' | 'reviews' | 'memo' | 'guide' | 'system';
 
@@ -36,6 +38,7 @@ const TABS: { id: LedgerTab; label: string }[] = [
 /** 院内から開く「帳簿」。予約・経営・設備・口コミをタブで切り替える。 */
 export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => void; initialTab?: LedgerTab }) {
   const { state, dispatch } = useGame();
+  const cloud = useCloud();
   const [tab, setTab] = useState<LedgerTab>(initialTab);
   const { clinic } = state;
   const appointments = todaysAppointments(state);
@@ -58,7 +61,8 @@ export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => v
   };
 
   const reset = () => {
-    if (window.confirm('保存データを削除して、最初からやり直しますか？この操作は取り消せません。')) {
+    if (window.confirm('保存データ（クラウドの記録もふくむ）を削除して、最初からやり直しますか？この操作は取り消せません。')) {
+      void cloud.clearCloud();
       dispatch({ type: 'resetGame' });
     }
   };
@@ -134,6 +138,7 @@ export function LedgerMenu({ onClose, initialTab = 'today' }: { onClose: () => v
           {tab === 'system' && (
             <div className="book__system">
               <Disclaimer />
+              <CloudPanel />
               {state.chapterDone && (
                 <div className="retire">
                   <p><b>院長を引退する</b></p>

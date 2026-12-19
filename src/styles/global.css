@@ -2462,3 +2462,14 @@ body {
 .ending__story { display: grid; gap: 8px; margin: 10px 0 14px; line-height: 1.9; }
 .ending__story p { margin: 0; }
 .ending__actions { display: grid; gap: 8px; justify-items: center; }
+
+/* ---- クラウドのセーブデータ ---- */
+.cloud { display: grid; gap: 6px; padding: 12px 14px; border: 2px dashed var(--wood-light, #c9b08a); border-radius: 12px; background: var(--surface); }
+.cloud p { margin: 0; }
+.cloud__status { font-weight: 700; }
+.cloud__status--saved { color: #3f6b3a; }
+.cloud__status--error { color: #a3593f; }
+.cloud__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cloudcmp { display: grid; gap: 8px; margin: 10px 0 12px; }
+.cloudcmp__row { display: grid; gap: 2px; padding: 10px 12px; border: 2px solid var(--wood-light, #c9b08a); border-radius: 10px; background: var(--bg, #fbf6ea); }
+.cloudcmp__row small { color: #7a6a58; }

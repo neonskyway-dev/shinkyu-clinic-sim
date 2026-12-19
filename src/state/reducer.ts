@@ -65,7 +65,8 @@ export type GameAction =
   | { type: 'continueChapter' }
   | { type: 'retire' }
   | { type: 'endDay' }
-  | { type: 'resetGame' };
+  | { type: 'resetGame' }
+  | { type: 'loadSave'; state: GameState };
 // Phase 2 以降はここにアクションを追加する（例：施術の実施、日の終了、設備の購入）。
 
 export function createInitialState(difficulty: Difficulty = 'normal', seed: number = 1): GameState {
@@ -488,6 +489,10 @@ function reduce(state: GameState, action: GameAction): GameState {
 
     case 'resetGame':
       return createInitialState(state.settings.difficulty, newSeed());
+
+    case 'loadSave':
+      // クラウドなど、よそから読み込んだ記録にまるごと置き換える
+      return withSchedule(action.state);
   }
 }
 
